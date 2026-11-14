@@ -4,6 +4,12 @@ Aplicación Android para crear, animar y guardar **espirolaterales**: figuras ge
 
 Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros. Las dos aplicaciones comparten la misma base de datos y las mismas cuentas en Supabase, así que los favoritos guardados en una aparecen en la otra.
 
+## Capturas
+
+| Editor | Aleatorio | Ajustes | Galería |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/capturas/editor.png" width="200" alt="Editor con un espirolateral naranja de esquinas curvas"> | <img src="docs/capturas/aleatorio.png" width="200" alt="Figura generada con el botón Aleatorio"> | <img src="docs/capturas/ajustes.png" width="200" alt="Panel de patrón, aspecto y animación"> | <img src="docs/capturas/galeria.png" width="200" alt="Galería con las figuras de la sesión"> |
+
 ## Funcionalidades
 
 - **Patrón simple**: una lista de longitudes de tramo (p. ej. `1,1,2`) y uno o varios ángulos (45°, 90° o 135°). Con varios ángulos, cada repetición del patrón usa el siguiente de forma cíclica.
