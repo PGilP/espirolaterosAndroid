@@ -7,7 +7,6 @@ plugins {
 android {
     namespace = "com.espirolateros.app"
     // Las librerías de Compose actuales exigen compilar contra la API 37.
-    // targetSdk (comportamiento en tiempo de ejecución) se cambia aparte.
     compileSdk = 37
 
     defaultConfig {

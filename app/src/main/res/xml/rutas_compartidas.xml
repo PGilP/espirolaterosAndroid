@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carpetas que FileProvider puede exponer: solo las imágenes que se comparten. -->
+<paths>
+    <cache-path name="imagenes" path="imagenes/" />
+</paths>

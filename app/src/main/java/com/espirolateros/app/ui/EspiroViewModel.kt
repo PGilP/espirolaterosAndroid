@@ -15,6 +15,7 @@ import com.espirolateros.app.datos.NuevoFavorito
 import com.espirolateros.app.datos.RepositorioFavoritos
 import com.espirolateros.app.datos.ResultadoAgregar
 import com.espirolateros.app.datos.ResultadoRegistro
+import androidx.core.content.edit
 import com.espirolateros.app.geometria.Config
 import com.espirolateros.app.geometria.Figura
 import com.espirolateros.app.geometria.Grupo
@@ -108,8 +109,8 @@ class ElementoGaleria(val config: Config, val figura: Figura, val entrada: Entra
     val miniatura: DibujoMiniatura? by lazy { dibujoMiniatura(figura, config) }
 }
 
-val COLOR_CLARO = "#000000"
-val COLOR_OSCURO = "#ffffff"
+const val COLOR_CLARO = "#000000"
+const val COLOR_OSCURO = "#ffffff"
 
 /** Colores rápidos: negro, blanco, los tres tonos de la interfaz y cinco más. */
 val MUESTRAS_COLOR = listOf(
@@ -225,7 +226,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     // en el menú. La preferencia del botón antiguo (claro/oscuro) se descarta.
     private fun modoTemaInicial(): ModoTema {
         if (preferencias.contains(CLAVE_TEMA_ANTIGUA)) {
-            preferencias.edit().remove(CLAVE_TEMA_ANTIGUA).apply()
+            preferencias.edit { remove(CLAVE_TEMA_ANTIGUA) }
         }
         return ModoTema.entries.firstOrNull { it.name == preferencias.getString(CLAVE_MODO_TEMA, null) }
             ?: ModoTema.SISTEMA
@@ -242,7 +243,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fijarModoTema(modo: ModoTema) {
         modoTema = modo
-        preferencias.edit().putString(CLAVE_MODO_TEMA, modo.name).apply()
+        preferencias.edit { putString(CLAVE_MODO_TEMA, modo.name) }
     }
 
     // Negro sobre lienzo claro, blanco sobre lienzo oscuro.
@@ -265,7 +266,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     fun fijarVelocidad(nueva: VelocidadTrazado) {
         velocidad = nueva
-        preferencias.edit().putString(CLAVE_VELOCIDAD, nueva.name).apply()
+        preferencias.edit { putString(CLAVE_VELOCIDAD, nueva.name) }
     }
 
     // === Formulario ===

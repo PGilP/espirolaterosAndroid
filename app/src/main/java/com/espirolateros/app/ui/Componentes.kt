@@ -1,7 +1,6 @@
 package com.espirolateros.app.ui
 
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -11,6 +10,7 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -233,7 +232,6 @@ fun MenuMas(
 
 // --- Transición de elemento compartido (tarjeta <-> lienzo) ---
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 val LocalAmbitoCompartido = staticCompositionLocalOf<SharedTransitionScope?> { null }
 val LocalAmbitoVisibilidad = staticCompositionLocalOf<AnimatedVisibilityScope?> { null }
 
@@ -242,7 +240,6 @@ val LocalAmbitoVisibilidad = staticCompositionLocalOf<AnimatedVisibilityScope?> 
  * cambiar de pantalla, uno se transforma en el otro. Sin clave o fuera de
  * una transición (previews), no hace nada.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun Modifier.figuraCompartida(clave: String?): Modifier {
     val compartido = LocalAmbitoCompartido.current

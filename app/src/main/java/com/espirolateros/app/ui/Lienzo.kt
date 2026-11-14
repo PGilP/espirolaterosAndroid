@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.toColorInt
 import com.espirolateros.app.geometria.Comando
 import com.espirolateros.app.geometria.Config
 import com.espirolateros.app.geometria.Curva
@@ -80,7 +81,7 @@ import kotlin.math.min
 private const val MARGEN_CUADRICULA = 1.0 // unidades de margen alrededor de la figura
 
 fun colorDeHex(hex: String, porDefecto: Color = Color.Black): Color = try {
-    Color(android.graphics.Color.parseColor(hex))
+    Color(hex.toColorInt())
 } catch (e: Exception) {
     porDefecto
 }
@@ -421,8 +422,8 @@ private fun DrawScope.dibujarTrazado(
             left = tx(l.minX - MARGEN_CUADRICULA), top = ty(l.minY - MARGEN_CUADRICULA),
             right = tx(l.maxX + MARGEN_CUADRICULA), bottom = ty(l.maxY + MARGEN_CUADRICULA),
         ) {
-            for (s in lineasCuadriculaTriangular(l, MARGEN_CUADRICULA)) {
-                drawLine(colorCuadricula, Offset(tx(s.x1), ty(s.y1)), Offset(tx(s.x2), ty(s.y2)), grosorCuadricula)
+            for ((x1, y1, x2, y2) in lineasCuadriculaTriangular(l, MARGEN_CUADRICULA)) {
+                drawLine(colorCuadricula, Offset(tx(x1), ty(y1)), Offset(tx(x2), ty(y2)), grosorCuadricula)
             }
         }
     } else {

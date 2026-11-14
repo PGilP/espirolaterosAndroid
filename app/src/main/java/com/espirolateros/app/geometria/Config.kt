@@ -1,6 +1,7 @@
 package com.espirolateros.app.geometria
 
 import kotlin.math.abs
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 // === CONFIGURACIÓN ===
@@ -29,7 +30,7 @@ fun angulosInvalidos(lista: List<Double>, red: Red = Red.CUADRADA): List<Double>
 
 /** Como escribe JavaScript un número: 45.0 -> "45", 22.5 -> "22.5". */
 fun numeroTexto(valor: Double): String =
-    if (valor == Math.rint(valor) && abs(valor) < 1e15) valor.toLong().toString() else valor.toString()
+    if (valor == round(valor) && abs(valor) < 1e15) valor.toLong().toString() else valor.toString()
 
 // El usuario introduce el ángulo visible entre dos tramos (p. ej. 45° de
 // vértice); la tortuga gira el complementario (180 - ángulo).
@@ -105,7 +106,6 @@ private fun gruposIguales(a: List<Grupo>, b: List<Grupo>): Boolean =
  * independencia de color, grosor o tipo de esquina.
  */
 fun configsIguales(a: Config, b: Config): Boolean {
-    if (a.complejo != b.complejo || a.red != b.red) return false
-    return if (a.complejo) gruposIguales(a.grupos, b.grupos)
+    return !(a.complejo != b.complejo || a.red != b.red) && if (a.complejo) gruposIguales(a.grupos, b.grupos)
     else a.patron == b.patron && a.angulos == b.angulos
 }

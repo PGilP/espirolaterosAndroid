@@ -43,6 +43,7 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
 - AVD disponible: `Medium_Phone_API_37.0` (1080×2400).
 - El usuario tiene un móvil físico que conecta por USB. Si hay varios dispositivos, usa `-s <serie>` (lista con `adb devices -l`).
 - `sleep` en primer plano está bloqueado. Para esperas cortas usa `ping -n N 127.0.0.1 >/dev/null`.
+- Git Bash convierte las rutas `/sdcard/...` en rutas de Windows: antepón `export MSYS_NO_PATHCONV=1;` a `adb shell ls` o `adb pull`, y da el destino local con `cygpath -w`.
 - Las capturas de pantalla se leen escaladas a 900×2000: multiplica las coordenadas por 1,2 para `input tap`. Es más fiable sacar las coordenadas de `uiautomator dump`.
 - Sin animación de trazado, el pintado es instantáneo. Con animación, espera unos 5-8 s antes de capturar.
 
@@ -54,20 +55,23 @@ app/src/main/java/com/espirolateros/app/
 ├── geometria/                      Lógica PURA (sin Android). Aquí van los tests.
 │   ├── Geometria.kt   (~550 l.)    Tortuga, enum Red, generación, polilíneas, esquinas curvas, red triangular de fondo
 │   ├── Config.kt      (~110 l.)    Config/Grupo, parseo de textos, (de)serialización de grupos, redDeAngulos
-│   └── Svg.kt         (~80 l.)     Exportación a SVG
+│   ├── Svg.kt         (~80 l.)     Exportación a SVG
+│   └── ImagenPng.kt   (~70 l.)     PNG: tamaño (lienzoPng), FondoPng, colorParaFondo/ajustarColoresAlFondo
 ├── datos/
 │   └── RepositorioFavoritos.kt     Cliente Supabase (Auth email+contraseña, Postgrest), CRUD de `favoritos`
 └── ui/
     ├── EspiroViewModel.kt (~870 l.) TODO el estado y la lógica de pantalla (formulario, pintar, aleatorio, historial, galería, favoritos, tema)
     ├── App.kt                      Scaffold, pestañas (Editor/Galería/Favoritos), avisos (snackbar), diálogo de inicio de sesión
-    ├── PantallaEditor.kt (~590 l.) Lienzo + barra de herramientas + hoja de ajustes (ModalBottomSheet) + editor de grupos + exportar SVG
+    ├── PantallaEditor.kt (~620 l.) Lienzo + barra de herramientas (MenuExportar: PNG/SVG) + hoja de ajustes (ModalBottomSheet) + editor de grupos
+    ├── ExportarImagen.kt           PNG: renderizarPng (Bitmap), compartir (FileProvider), guardar en la galería (MediaStore), diálogo de fondo; rememberExportadorPng(vm)
     ├── PantallaGaleria.kt          Galería de la sesión y pestaña Favoritos (TarjetaFigura, textoTarjeta)
     ├── Lienzo.kt (~520 l.)         Dibujo animado (PathMeasure), zoom/desplazamiento, cuadrícula de fondo, miniaturas
     ├── Componentes.kt              BotonHerramienta, BotonCuenta, MenuMas (tema/velocidad), modificadores
     └── Tema.kt                     Colores y tipografía (fuente Outfit en res/font)
 app/src/test/java/com/espirolateros/app/geometria/
     ├── GeometriaTest.kt            Valores de referencia sacados de la web con Node: deben seguir dando lo mismo
-    └── GeometriaTriangularTest.kt  Cuadrícula triangular (solo Android)
+    ├── GeometriaTriangularTest.kt  Cuadrícula triangular (solo Android)
+    └── ImagenPngTest.kt            PNG: tamaño de la imagen y colores según el fondo
 ```
 
 No hay inyección de dependencias, base de datos local ni navegación: una sola Activity, un ViewModel (`AndroidViewModel`) y una `Vista` (`EDITOR`, `GALERIA`, `FAVORITOS`) que cambia la pestaña.
@@ -107,6 +111,12 @@ Preferencias (`SharedPreferences "espirolateros"`): solo `modo_tema` y `velocida
 - **La red no se guarda:** se deduce de los ángulos con `redDeAngulos` (todos en {60,120} → triangular). La web no admite la red triangular.
 - **No pidas `order=created_at`** en la consulta: en este proyecto de Supabase devuelve una lista vacía. Se ordena en el cliente.
 
+## Exportación a PNG
+
+- 2048 px en el lado mayor (`LADO_MAYOR_PNG`), margen de 64 px, trazo = grosor × 5 px, sin cuadrícula. El fondo se elige en un diálogo cada vez.
+- Compartir: se escribe `cacheDir/imagenes/espirolatero.png` y se expone con un `FileProvider` de autoridad `${applicationId}.archivos` (`res/xml/rutas_compartidas.xml`).
+- Galería: `MediaStore` en `Pictures/Espirolateros`. En Android 10 o posterior no hace falta permiso; en 8 y 9 se pide `WRITE_EXTERNAL_STORAGE` (declarado con `maxSdkVersion=28`).
+
 ## Convenciones y preferencias del usuario
 
 - Responde en español.
@@ -118,14 +128,16 @@ Preferencias (`SharedPreferences "espirolateros"`): solo `modo_tema` y `velocida
 
 ## Funciones y constantes que se reutilizan a menudo
 
-| Qué | Dónde |
-|---|---|
-| `generarFigura(config)`, `generarEspirolateral(patron, giros, red)`, `generarPatronComplejo(grupos, red)` | `geometria/` |
-| `Red.angulosPermitidos`, `angulosInvalidos(lista, red)`, `redDeAngulos`, `Config.conRedDeducida()` | `geometria/Config.kt`, `Geometria.kt` |
-| `configsIguales(a, b)`: misma forma (ignora color, grosor y esquinas) | `Config.kt` |
-| `construirTrazado(segmentos, curvas, radio, colorBase)` | `Geometria.kt` |
-| `generarSVG` / `generarSVGDeFigura` | `Svg.kt` |
-| `textoAngulos(red)` → «45, 90 o 135» | final de `EspiroViewModel.kt` |
-| `vm.mostrarMensaje(texto, TipoMensaje, accion?)` | `EspiroViewModel.kt` |
-| `FilaInterruptor(texto, activado, alCambiar)` | `PantallaEditor.kt` |
-| `HISTORIAL_MAX`, `GALERIA_MAX` e `INTENTOS_ALEATORIO_MAX` = 300; `PIXELES_POR_UNIDAD = 24`; `MARGEN_CUADRICULA = 1` | ViewModel / `Svg.kt` / `Lienzo.kt` |
+| Qué                                                                                                                    | Dónde                                 |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `generarFigura(config)`, `generarEspirolateral(patron, giros, red)`, `generarPatronComplejo(grupos, red)`              | `geometria/`                          |
+| `Red.angulosPermitidos`, `angulosInvalidos(lista, red)`, `redDeAngulos`, `Config.conRedDeducida()`                     | `geometria/Config.kt`, `Geometria.kt` |
+| `configsIguales(a, b)`: misma forma (ignora color, grosor y esquinas)                                                  | `Config.kt`                           |
+| `construirTrazado(segmentos, curvas, radio, colorBase)`                                                                | `Geometria.kt`                        |
+| `generarSVG` / `generarSVGDeFigura`                                                                                    | `Svg.kt`                              |
+| `rememberExportadorPng(vm).exportar(figura, config, DestinoPng.COMPARTIR / GALERIA)`: pide el fondo y exporta          | `ui/ExportarImagen.kt`                |
+| `construirRutas(subtrazados)`: Paths de Compose por color, reutilizables en un Canvas de Android con `asAndroidPath()` | `ui/Lienzo.kt`                        |
+| `textoAngulos(red)` → «45, 90 o 135»                                                                                   | final de `EspiroViewModel.kt`         |
+| `vm.mostrarMensaje(texto, TipoMensaje, accion?)`                                                                       | `EspiroViewModel.kt`                  |
+| `FilaInterruptor(texto, activado, alCambiar)`                                                                          | `PantallaEditor.kt`                   |
+| `HISTORIAL_MAX`, `GALERIA_MAX` e `INTENTOS_ALEATORIO_MAX` = 300; `PIXELES_POR_UNIDAD = 24`; `MARGEN_CUADRICULA = 1`    | ViewModel / `Svg.kt` / `Lienzo.kt`    |

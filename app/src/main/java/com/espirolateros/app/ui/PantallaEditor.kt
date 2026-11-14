@@ -34,7 +34,10 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.Shuffle
@@ -112,12 +115,18 @@ fun PantallaEditor(vm: EspiroViewModel) {
             vm.avisarExportado(correcto)
         }
     }
-    val exportar = {
+    val exportarSvg = {
         val svg = vm.svgParaExportar()
         if (svg != null) {
             svgPendiente = svg
             guardarSvg.launch("espirolatero.svg")
         }
+    }
+    val exportadorPng = rememberExportadorPng(vm)
+    val exportarPng = { destino: DestinoPng ->
+        val f = vm.figura
+        val c = vm.config
+        if (f != null && c != null && vm.hayFigura()) exportadorPng.exportar(f, c, destino)
     }
 
     val solo = vm.soloDibujo
@@ -184,7 +193,7 @@ fun PantallaEditor(vm: EspiroViewModel) {
                 )
             }
 
-            BarraHerramientas(vm, exportar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+            BarraHerramientas(vm, exportarSvg, exportarPng, Modifier.align(Alignment.BottomCenter).padding(16.dp))
         }
     }
 
@@ -246,7 +255,12 @@ private fun ResumenPatron(vm: EspiroViewModel, alTocar: () -> Unit, modifier: Mo
 // Barra flotante en píldora con las acciones secundarias y, a su lado, el
 // botón principal de pintar.
 @Composable
-private fun BarraHerramientas(vm: EspiroViewModel, alExportar: () -> Unit, modifier: Modifier = Modifier) {
+private fun BarraHerramientas(
+    vm: EspiroViewModel,
+    alExportarSvg: () -> Unit,
+    alExportarPng: (DestinoPng) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val hayFigura = vm.hayFigura()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp) {
@@ -256,11 +270,37 @@ private fun BarraHerramientas(vm: EspiroViewModel, alExportar: () -> Unit, modif
                     onClick = vm::deshacer, habilitado = vm.hayHistorial && !vm.bloqueado,
                 )
                 BotonHerramienta(Icons.Outlined.Delete, "Limpiar", onClick = vm::limpiar, habilitado = hayFigura)
-                BotonHerramienta(Icons.Outlined.FileDownload, "Exportar SVG", onClick = alExportar, habilitado = hayFigura)
+                MenuExportar(hayFigura, alExportarSvg, alExportarPng)
                 BotonHerramienta(Icons.Outlined.Shuffle, "Aleatorio", onClick = vm::aleatorio, habilitado = !vm.bloqueado)
             }
         }
         BotonPintar(vm)
+    }
+}
+
+// Botón de exportar: abre un menú con la imagen (PNG) y el SVG.
+@Composable
+private fun MenuExportar(habilitado: Boolean, alExportarSvg: () -> Unit, alExportarPng: (DestinoPng) -> Unit) {
+    var abierto by remember { mutableStateOf(false) }
+    Box {
+        BotonHerramienta(Icons.Outlined.FileDownload, "Exportar", onClick = { abierto = true }, habilitado = habilitado)
+        DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
+            DropdownMenuItem(
+                text = { Text("Compartir imagen") },
+                leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.COMPARTIR) },
+            )
+            DropdownMenuItem(
+                text = { Text("Guardar en la galería") },
+                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.GALERIA) },
+            )
+            DropdownMenuItem(
+                text = { Text("Guardar SVG") },
+                leadingIcon = { Icon(Icons.Outlined.Code, contentDescription = null) },
+                onClick = { abierto = false; alExportarSvg() },
+            )
+        }
     }
 }
 

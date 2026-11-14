@@ -3,7 +3,6 @@ package com.espirolateros.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
@@ -15,7 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -72,7 +70,6 @@ import kotlin.coroutines.cancellation.CancellationException
 private val ALTO_BARRA_EDITOR = 96.dp
 
 /** Raíz de la interfaz: la vista activa con sus transiciones y las pestañas al fondo. */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppEspirolateros(vm: EspiroViewModel) {
     val soloDibujo = vm.soloDibujo && vm.vista == Vista.EDITOR

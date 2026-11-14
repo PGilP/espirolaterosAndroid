@@ -7,7 +7,9 @@ import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 // === GEOMETRÍA ===
 // Port directo de js/geometria.js de la versión web. Funciones puras: sin
@@ -38,7 +40,7 @@ data class Linea(override val de: Punto, override val a: Punto, override val col
 
 data class Curva(override val de: Punto, val control: Punto, override val a: Punto, override val color: String) : Comando
 
-private fun redondear(v: Double): Double = Math.round(v * PRECISION) / PRECISION
+private fun redondear(v: Double): Double = (v * PRECISION).roundToInt() / PRECISION
 
 private fun normalizarAngulo(grados: Double): Double = ((grados % 360) + 360) % 360
 
@@ -50,12 +52,12 @@ private fun mismoAngulo(a: Double, b: Double): Boolean {
 // Vector de un paso para un rumbo dado: se ajusta al octante más cercano
 // (45°) para moverse siempre una casilla entera, también en diagonal.
 private fun direccion(rumbo: Double): Punto {
-    val octante = Math.round(normalizarAngulo(rumbo) / 45) % 8
+    val octante = (normalizarAngulo(rumbo) / 45).roundToInt() % 8
     val rad = octante * 45 * Math.PI / 180
-    return Punto(Math.round(cos(rad)).toDouble(), Math.round(sin(rad)).toDouble())
+    return Punto(cos(rad).roundToInt().toDouble(), sin(rad).roundToInt().toDouble())
 }
 
-private val RAIZ3_MEDIOS = Math.sqrt(3.0) / 2
+private val RAIZ3_MEDIOS = sqrt(3.0) / 2
 
 /**
  * Red sobre la que se mueve la tortuga. La tortuga trabaja siempre en
@@ -77,7 +79,7 @@ enum class Red(val angulosPermitidos: List<Double>) {
         private val pasos = listOf(Punto(1.0, 0.0), Punto(0.0, 1.0), Punto(-1.0, 1.0), Punto(-1.0, 0.0), Punto(0.0, -1.0), Punto(1.0, -1.0))
 
         override fun paso(rumbo: Double): Punto {
-            val k = Math.floorMod(Math.round((normalizarAngulo(rumbo) - RUMBO_INICIAL) / 60).toInt(), 6)
+            val k = Math.floorMod(((normalizarAngulo(rumbo) - RUMBO_INICIAL) / 60).roundToInt(), 6)
             return pasos[k]
         }
 
@@ -96,18 +98,18 @@ enum class Red(val angulosPermitidos: List<Double>) {
 // identifica por su extremo "menor" y su dirección, empaquetados en un Long.
 // Mucho más barato que una clave de texto, y «Aleatorio» llega a generar
 // cientos de figuras de miles de segmentos seguidas.
-private fun claveSegmento(x1: Double, y1: Double, x2: Double, y2: Double): Long {
-    var ax = Math.round(x1)
-    var ay = Math.round(y1)
-    var bx = Math.round(x2)
-    var by = Math.round(y2)
+private fun claveSegmento(x1: Double, y1: Double, x2: Double, y2: Double): Int {
+    var ax = x1.roundToInt()
+    var ay = y1.roundToInt()
+    var bx = x2.roundToInt()
+    var by = y2.roundToInt()
     if (ax > bx || (ax == bx && ay > by)) {
         ax = bx.also { bx = ax }
         ay = by.also { by = ay }
     }
     // Tras ordenar: dx en {0, 1} y dy en {-1, 0, 1} -> 6 direcciones (3 bits).
     val direccion = (bx - ax) * 3 + (by - ay + 1)
-    return ((ax and 0x3FFFFFFFL) shl 33) or ((ay and 0x3FFFFFFFL) shl 3) or direccion
+    return ((ax and 0x3FFFFFFF) shl 33) or ((ay and 0x3FFFFFFF) shl 3) or direccion
 }
 
 // x, y: coordenadas de la red (enteras); los segmentos se emiten en cartesianas.
@@ -123,7 +125,7 @@ private class Tortuga(val red: Red, var x: Double = 0.0, var y: Double = 0.0, va
         repeat(longitud) {
             val x2 = redondear(x + d.x)
             val y2 = redondear(y + d.y)
-            if (vistos.add(claveSegmento(x, y, x2, y2))) {
+            if (vistos.add(claveSegmento(x, y, x2, y2).toLong())) {
                 val p1 = red.aCartesiano(x, y)
                 val p2 = red.aCartesiano(x2, y2)
                 segmentos.add(Segmento(p1.x, p1.y, p2.x, p2.y, color))
@@ -211,11 +213,11 @@ fun limites(segmentos: List<Segmento>): Limites {
     var maxX = Double.NEGATIVE_INFINITY
     var minY = Double.POSITIVE_INFINITY
     var maxY = Double.NEGATIVE_INFINITY
-    for (s in segmentos) {
-        minX = min(minX, min(s.x1, s.x2))
-        maxX = max(maxX, max(s.x1, s.x2))
-        minY = min(minY, min(s.y1, s.y2))
-        maxY = max(maxY, max(s.y1, s.y2))
+    for ((x1, y1, x2, y2) in segmentos) {
+        minX = min(minX, min(x1, x2))
+        maxX = max(maxX, max(x1, x2))
+        minY = min(minY, min(y1, y2))
+        maxY = max(maxY, max(y1, y2))
     }
     return Limites(minX, maxX, minY, maxY)
 }
@@ -286,7 +288,7 @@ fun lineasCuadriculaTriangular(l: Limites, margen: Double): List<Segmento> {
     // pendiente ∓1/√3. La que pasa por el nodo (a, b) corta x = 0 en y = a
     // (pendiente -1/√3) o en y = a + b (pendiente 1/√3): siempre en un entero,
     // y cada entero es el corte de una recta de la red.
-    for (pendiente in listOf(-1 / Math.sqrt(3.0), 1 / Math.sqrt(3.0))) {
+    for (pendiente in listOf(-1 / sqrt(3.0), 1 / sqrt(3.0))) {
         // Corte con x = 0 de una recta que pasa por (x, y): y - pendiente·x.
         val cortes = listOf(minY - pendiente * minX, minY - pendiente * maxX, maxY - pendiente * minX, maxY - pendiente * maxX)
         val desde = floor(cortes.min()).toInt()
@@ -387,7 +389,7 @@ private class Grafo(val nodos: LinkedHashMap<String, MutableList<Int>>, val aris
 private fun construirGrafo(segmentos: List<Segmento>): Grafo {
     // Redondeo a 6 decimales, como el toFixed(6) de la web; al pasar por un
     // entero, -0 y 0 dan la misma clave.
-    fun clave(p: Punto) = "${Math.round(p.x * 1e6)},${Math.round(p.y * 1e6)}"
+    fun clave(p: Punto) = "${(p.x * 1e6).roundToInt()},${(p.y * 1e6).roundToInt()}"
 
     val nodos = LinkedHashMap<String, MutableList<Int>>()
     val aristas = segmentos.mapIndexed { i, s ->

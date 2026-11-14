@@ -22,7 +22,8 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,7 +34,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +65,7 @@ import com.espirolateros.app.geometria.Red
 @Composable
 fun PantallaGaleria(vm: EspiroViewModel) {
     var confirmarVaciado by remember { mutableStateOf(false) }
+    val exportadorPng = rememberExportadorPng(vm)
 
     PantallaConTitulo(
         titulo = "Galería",
@@ -95,6 +96,7 @@ fun PantallaGaleria(vm: EspiroViewModel) {
                         acciones = listOf(
                             if (favorita) AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
                             else AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) },
+                            *accionesImagen(exportadorPng, elemento),
                             AccionTarjeta("Borrar", Icons.Outlined.Delete) { vm.borrarDeGaleria(elemento) },
                         ),
                     )
@@ -123,6 +125,7 @@ fun PantallaGaleria(vm: EspiroViewModel) {
 @Composable
 fun PantallaFavoritos(vm: EspiroViewModel) {
     var porQuitar by remember { mutableStateOf<FilaFavorito?>(null) }
+    val exportadorPng = rememberExportadorPng(vm)
 
     PantallaConTitulo(
         titulo = "Favoritos",
@@ -167,7 +170,10 @@ fun PantallaFavoritos(vm: EspiroViewModel) {
                         clave = vm.claveFavorito(fila),
                         favorita = false,
                         alCargar = { vm.cargarFavorito(fila) },
-                        acciones = listOf(AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { porQuitar = fila }),
+                        acciones = listOf(
+                            *accionesImagen(exportadorPng, reconstruida),
+                            AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { porQuitar = fila },
+                        ),
                     )
                 }
             }
@@ -247,6 +253,16 @@ private fun EstadoLista(
 }
 
 private class AccionTarjeta(val texto: String, val icono: ImageVector, val alPulsar: () -> Unit)
+
+// «Compartir imagen» y «Guardar en la galería» de una tarjeta (PNG).
+private fun accionesImagen(exportador: ExportadorPng, elemento: ElementoGaleria): Array<AccionTarjeta> = arrayOf(
+    AccionTarjeta("Compartir imagen", Icons.Outlined.Share) {
+        exportador.exportar(elemento.figura, elemento.config, DestinoPng.COMPARTIR)
+    },
+    AccionTarjeta("Guardar en la galería", Icons.Outlined.PhotoLibrary) {
+        exportador.exportar(elemento.figura, elemento.config, DestinoPng.GALERIA)
+    },
+)
 
 /** «1,1,2 · 45°», o «Complejo · 3 grupos» (el texto completo de un patrón complejo no cabe). */
 private fun textoTarjeta(elemento: ElementoGaleria): String =
