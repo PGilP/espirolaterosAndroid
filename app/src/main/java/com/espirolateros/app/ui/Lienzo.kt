@@ -189,6 +189,7 @@ fun Lienzo(
     pintadoId: Int,
     animar: Boolean,
     velocidad: VelocidadTrazado,
+    mostrarCuadricula: Boolean,
     alTerminar: () -> Unit,
     alCambiarEscalaEfectiva: (Double?) -> Unit,
     modifier: Modifier = Modifier,
@@ -357,7 +358,7 @@ fun Lienzo(
             }) {
                 dibujarTrazado(
                     t, config, progresoDe(idArrancado, pintadoId, animar, avance.value),
-                    colorCuadricula, zoom, medidor, rutaParcial,
+                    if (mostrarCuadricula) colorCuadricula else null, zoom, medidor, rutaParcial,
                 )
             }
         }
@@ -402,7 +403,8 @@ private fun DrawScope.dibujarTrazado(
     t: Trazado,
     config: Config?,
     progreso: Float,
-    colorCuadricula: Color,
+    /** null: cuadrícula oculta. */
+    colorCuadricula: Color?,
     zoom: Float,
     medidor: PathMeasure,
     rutaParcial: Path,
@@ -415,7 +417,9 @@ private fun DrawScope.dibujarTrazado(
     val medioY = (t.limites.minY + t.limites.maxY) / 2
     fun tx(x: Double) = (t.centroX + (x - medioX) * t.factor).toFloat()
     fun ty(y: Double) = (t.centroY + (y - medioY) * t.factor).toFloat()
-    if (config?.red == Red.TRIANGULAR) {
+    if (colorCuadricula == null) {
+        // Cuadrícula oculta por el usuario: solo la figura.
+    } else if (config?.red == Red.TRIANGULAR) {
         // Red de triángulos recortada al rectángulo figura + margen.
         val l = t.limites
         clipRect(

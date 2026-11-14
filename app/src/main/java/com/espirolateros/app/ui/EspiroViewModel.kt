@@ -126,6 +126,7 @@ private const val INTENTOS_ALEATORIO_MAX = 300
 private const val CLAVE_TEMA_ANTIGUA = "tema"
 private const val CLAVE_MODO_TEMA = "modo_tema"
 private const val CLAVE_VELOCIDAD = "velocidad"
+private const val CLAVE_CUADRICULA = "mostrar_cuadricula"
 
 class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -146,6 +147,10 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         VelocidadTrazado.entries.firstOrNull { it.name == preferencias.getString(CLAVE_VELOCIDAD, null) }
             ?: VelocidadTrazado.NORMAL
     )
+        private set
+
+    /** Cuadrícula de fondo del lienzo (solo en pantalla: las exportaciones no la llevan). */
+    var mostrarCuadricula by mutableStateOf(preferencias.getBoolean(CLAVE_CUADRICULA, true))
         private set
 
     // Figura pintada y la configuración con la que se generó.
@@ -267,6 +272,11 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     fun fijarVelocidad(nueva: VelocidadTrazado) {
         velocidad = nueva
         preferencias.edit { putString(CLAVE_VELOCIDAD, nueva.name) }
+    }
+
+    fun alternarCuadricula() {
+        mostrarCuadricula = !mostrarCuadricula
+        preferencias.edit { putBoolean(CLAVE_CUADRICULA, mostrarCuadricula) }
     }
 
     // === Formulario ===

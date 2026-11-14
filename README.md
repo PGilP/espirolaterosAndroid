@@ -18,6 +18,7 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 - **Trazado animado** con velocidad configurable (lenta, normal, rápida o sin animación).
 - **Esquinas rectas o redondeadas**, con radio ajustable, además de color, grosor de línea y escala.
 - **Zoom y desplazamiento** sobre el lienzo. La figura se ajusta sola para caber en pantalla.
+- **Cuadrícula de fondo opcional**: un botón de la barra la muestra u oculta, y la app lo recuerda. Solo afecta a la pantalla: las imágenes exportadas nunca la llevan.
 - **Deshacer** y limpiar el lienzo.
 - **Galería de la sesión** con las figuras generadas.
 - **Favoritos** sincronizados con Supabase (inicio de sesión con email y contraseña).

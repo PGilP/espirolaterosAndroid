@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.GridOff
+import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -138,6 +140,7 @@ fun PantallaEditor(vm: EspiroViewModel) {
             pintadoId = vm.pintadoId,
             animar = vm.animar,
             velocidad = vm.velocidad,
+            mostrarCuadricula = vm.mostrarCuadricula,
             alTerminar = vm::finPintado,
             alCambiarEscalaEfectiva = vm::informarEscalaEfectiva,
             modifier = Modifier
@@ -272,6 +275,12 @@ private fun BarraHerramientas(
                 BotonHerramienta(Icons.Outlined.Delete, "Limpiar", onClick = vm::limpiar, habilitado = hayFigura)
                 MenuExportar(hayFigura, alExportarSvg, alExportarPng)
                 BotonHerramienta(Icons.Outlined.Shuffle, "Aleatorio", onClick = vm::aleatorio, habilitado = !vm.bloqueado)
+                // El icono muestra el estado actual: cuadrícula o cuadrícula tachada.
+                BotonHerramienta(
+                    if (vm.mostrarCuadricula) Icons.Outlined.GridOn else Icons.Outlined.GridOff,
+                    if (vm.mostrarCuadricula) "Ocultar cuadrícula" else "Mostrar cuadrícula",
+                    onClick = vm::alternarCuadricula,
+                )
             }
         }
         BotonPintar(vm)
