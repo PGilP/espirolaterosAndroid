@@ -78,7 +78,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.espirolateros.app.geometria.ANGULOS_PERMITIDOS
 import com.espirolateros.app.geometria.numeroTexto
 import kotlin.math.roundToInt
 
@@ -220,7 +219,7 @@ private fun ResumenPatron(vm: EspiroViewModel, alTocar: () -> Unit, modifier: Mo
     } else {
         val grados = f.grados.split(',').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ") { "$it°" }
         "${f.patron.ifBlank { "—" }} · ${grados.ifBlank { "—" }}"
-    }
+    } + if (f.triangular) " · △" else ""
     val interaccion = remember { MutableInteractionSource() }
     Surface(
         onClick = alTocar,
@@ -315,6 +314,7 @@ private fun HojaEditor(vm: EspiroViewModel, alCerrar: () -> Unit) {
         ) {
             Seccion("Patrón") {
                 FilaInterruptor("Patrón complejo", f.complejo, vm::fijarComplejo)
+                FilaInterruptor("Cuadrícula triangular", f.triangular, vm::fijarTriangular)
                 if (f.complejo) {
                     EditorGrupos(vm)
                 } else {
@@ -331,7 +331,7 @@ private fun HojaEditor(vm: EspiroViewModel, alCerrar: () -> Unit) {
                             value = f.grados,
                             onValueChange = vm::fijarGrados,
                             label = { Text("Grados") },
-                            placeholder = { Text("45, 90 o 135") },
+                            placeholder = { Text(textoAngulos(vm.red)) },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -494,7 +494,7 @@ private fun FilaGrupo(vm: EspiroViewModel, grupo: GrupoEdicion) {
                 Text("${numeroTexto(grupo.anguloVisible)}°")
             }
             DropdownMenu(expanded = menuAngulo, onDismissRequest = { menuAngulo = false }) {
-                for (angulo in ANGULOS_PERMITIDOS) {
+                for (angulo in vm.red.angulosPermitidos) {
                     DropdownMenuItem(
                         text = { Text("${numeroTexto(angulo)}°") },
                         onClick = {

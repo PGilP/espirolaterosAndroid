@@ -8,7 +8,8 @@ import kotlin.math.roundToInt
 // guardan en Supabase. El formato de texto debe seguir siendo idéntico al de
 // la web, porque las dos aplicaciones comparten la tabla `favoritos`.
 
-val ANGULOS_PERMITIDOS = listOf(45.0, 90.0, 135.0)
+/** Ángulos de la cuadrícula cuadrada (la única que entiende la web). */
+val ANGULOS_PERMITIDOS = Red.CUADRADA.angulosPermitidos
 
 // Mismo criterio que parseFloat() de JavaScript: toma el número con el que
 // empieza el texto e ignora lo que venga detrás ("45°" -> 45).
@@ -23,7 +24,8 @@ fun parsearLista(texto: String): List<Double> = texto.split(',').mapNotNull { pa
 fun parsearLongitudes(texto: String): List<Int> =
     parsearLista(texto).map { it.roundToInt() }.filter { it > 0 }
 
-fun angulosInvalidos(lista: List<Double>): List<Double> = lista.filter { it !in ANGULOS_PERMITIDOS }
+fun angulosInvalidos(lista: List<Double>, red: Red = Red.CUADRADA): List<Double> =
+    lista.filter { it !in red.angulosPermitidos }
 
 /** Como escribe JavaScript un número: 45.0 -> "45", 22.5 -> "22.5". */
 fun numeroTexto(valor: Double): String =
@@ -52,6 +54,8 @@ data class Config(
     val curvas: Boolean,
     /** Fracción 0-1 (el formulario y Supabase usan 0-100). */
     val radioEsquina: Double,
+    /** Prototipo, solo Android: los favoritos de Supabase son siempre CUADRADA. */
+    val red: Red = Red.CUADRADA,
 ) {
     val angulos: List<Double> get() = angulosEntrada.map(::giroDesdeAnguloVisible)
 }
@@ -76,8 +80,8 @@ fun serializarGrupos(grupos: List<Grupo>): String =
     grupos.joinToString(" y ") { "${it.longitudes.joinToString(",")} a ${numeroTexto(it.anguloVisible)}° ${it.color}" }
 
 fun generarFigura(config: Config): Figura =
-    if (config.complejo) generarPatronComplejo(config.grupos)
-    else generarEspirolateral(config.patron, config.angulos)
+    if (config.complejo) generarPatronComplejo(config.grupos, config.red)
+    else generarEspirolateral(config.patron, config.angulos, config.red)
 
 private fun gruposIguales(a: List<Grupo>, b: List<Grupo>): Boolean =
     a.size == b.size && a.indices.all { a[it].angulo == b[it].angulo && a[it].longitudes == b[it].longitudes }
@@ -87,7 +91,7 @@ private fun gruposIguales(a: List<Grupo>, b: List<Grupo>): Boolean =
  * independencia de color, grosor o tipo de esquina.
  */
 fun configsIguales(a: Config, b: Config): Boolean {
-    if (a.complejo != b.complejo) return false
+    if (a.complejo != b.complejo || a.red != b.red) return false
     return if (a.complejo) gruposIguales(a.grupos, b.grupos)
     else a.patron == b.patron && a.angulos == b.angulos
 }

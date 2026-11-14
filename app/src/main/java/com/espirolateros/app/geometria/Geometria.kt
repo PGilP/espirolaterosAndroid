@@ -55,6 +55,41 @@ private fun direccion(rumbo: Double): Punto {
     return Punto(Math.round(cos(rad)).toDouble(), Math.round(sin(rad)).toDouble())
 }
 
+private val RAIZ3_MEDIOS = Math.sqrt(3.0) / 2
+
+/**
+ * Red sobre la que se mueve la tortuga. La tortuga trabaja siempre en
+ * coordenadas ENTERAS de la red (así la detección de duplicados y de cierre es
+ * exacta) y solo al emitir cada segmento se pasa a coordenadas cartesianas.
+ */
+enum class Red(val angulosPermitidos: List<Double>) {
+    /** Cuadrícula cuadrada: pasos en 8 direcciones (también en diagonal). */
+    CUADRADA(listOf(45.0, 90.0, 135.0)) {
+        override fun paso(rumbo: Double): Punto = direccion(rumbo)
+        override fun aCartesiano(a: Double, b: Double): Punto = Punto(a, b)
+    },
+
+    /**
+     * Red triangular (isométrica): pasos en 6 direcciones separadas 60°. Base
+     * v0 = rumbo 90° (el inicial) = (0, 1) y v1 = rumbo 150° = (-√3/2, 1/2).
+     */
+    TRIANGULAR(listOf(60.0, 120.0)) {
+        private val pasos = listOf(Punto(1.0, 0.0), Punto(0.0, 1.0), Punto(-1.0, 1.0), Punto(-1.0, 0.0), Punto(0.0, -1.0), Punto(1.0, -1.0))
+
+        override fun paso(rumbo: Double): Punto {
+            val k = Math.floorMod(Math.round((normalizarAngulo(rumbo) - RUMBO_INICIAL) / 60).toInt(), 6)
+            return pasos[k]
+        }
+
+        override fun aCartesiano(a: Double, b: Double): Punto = Punto(-b * RAIZ3_MEDIOS, a + b / 2)
+    };
+
+    /** Paso unitario, en coordenadas de la red, para un rumbo dado. */
+    abstract fun paso(rumbo: Double): Punto
+
+    abstract fun aCartesiano(a: Double, b: Double): Punto
+}
+
 // Clave única de un segmento, independiente del sentido en que se recorra.
 // La tortuga sale de (0,0) y cada paso mueve una casilla entera (también en
 // diagonal), así que sus coordenadas son siempre enteras: el segmento se
@@ -75,7 +110,8 @@ private fun claveSegmento(x1: Double, y1: Double, x2: Double, y2: Double): Long 
     return ((ax and 0x3FFFFFFFL) shl 33) or ((ay and 0x3FFFFFFFL) shl 3) or direccion
 }
 
-private class Tortuga(var x: Double = 0.0, var y: Double = 0.0, var rumbo: Double = RUMBO_INICIAL) {
+// x, y: coordenadas de la red (enteras); los segmentos se emiten en cartesianas.
+private class Tortuga(val red: Red, var x: Double = 0.0, var y: Double = 0.0, var rumbo: Double = RUMBO_INICIAL) {
     // La figura está cerrada si la tortuga vuelve al origen con el rumbo inicial.
     fun haVueltoAlInicio(): Boolean =
         abs(x) < TOLERANCIA && abs(y) < TOLERANCIA && mismoAngulo(rumbo, RUMBO_INICIAL)
@@ -83,12 +119,14 @@ private class Tortuga(var x: Double = 0.0, var y: Double = 0.0, var rumbo: Doubl
     // Cada paso unitario se guarda aparte: así los solapamientos parciales
     // también cuentan como duplicados.
     fun avanzar(longitud: Int, color: String?, vistos: MutableSet<Long>, segmentos: MutableList<Segmento>) {
-        val d = direccion(rumbo)
+        val d = red.paso(rumbo)
         repeat(longitud) {
             val x2 = redondear(x + d.x)
             val y2 = redondear(y + d.y)
             if (vistos.add(claveSegmento(x, y, x2, y2))) {
-                segmentos.add(Segmento(x, y, x2, y2, color))
+                val p1 = red.aCartesiano(x, y)
+                val p2 = red.aCartesiano(x2, y2)
+                segmentos.add(Segmento(p1.x, p1.y, p2.x, p2.y, color))
             }
             x = x2
             y = y2
@@ -102,11 +140,11 @@ private class Tortuga(var x: Double = 0.0, var y: Double = 0.0, var rumbo: Doubl
  * siguiente de forma cíclica, y el giro que prepara un tramo ya usa el ángulo
  * de la repetición a la que pertenece, no el de la anterior.
  */
-fun generarEspirolateral(patron: List<Int>, angulos: List<Double>): Figura {
+fun generarEspirolateral(patron: List<Int>, angulos: List<Double>, red: Red = Red.CUADRADA): Figura {
     val segmentos = mutableListOf<Segmento>()
     if (patron.isEmpty() || angulos.isEmpty()) return Figura(segmentos, 0, false)
 
-    val tortuga = Tortuga()
+    val tortuga = Tortuga(red)
     val vistos = HashSet<Long>()
     var repeticiones = 0
     var tramosCompletados = 0
@@ -138,14 +176,14 @@ fun generarEspirolateral(patron: List<Int>, angulos: List<Double>): Figura {
  * tramos. El giro tras un tramo usa el ángulo del grupo al que pertenece el
  * SIGUIENTE tramo. Un segmento ya "visto" conserva el color de la primera vez.
  */
-fun generarPatronComplejo(grupos: List<Grupo>): Figura {
+fun generarPatronComplejo(grupos: List<Grupo>, red: Red = Red.CUADRADA): Figura {
     class Tramo(val longitud: Int, val angulo: Double, val color: String)
 
     val tramos = grupos.flatMap { g -> g.longitudes.map { Tramo(it, g.angulo, g.color) } }
     val segmentos = mutableListOf<Segmento>()
     if (tramos.isEmpty()) return Figura(segmentos, 0, false)
 
-    val tortuga = Tortuga()
+    val tortuga = Tortuga(red)
     val vistos = HashSet<Long>()
     var repeticiones = 0
     var tramosCompletados = 0
@@ -222,6 +260,45 @@ fun colocar(segmentos: List<Segmento>, factor: Double, centroX: Double, centroY:
 /** Líneas de la cuadrícula de fondo (en unidades) para unos límites y un margen. */
 fun rangoCuadricula(l: Limites, margen: Double): Limites =
     Limites(floor(l.minX - margen), ceil(l.maxX + margen), floor(l.minY - margen), ceil(l.maxY + margen))
+
+/**
+ * Fondo de la red triangular: las tres familias de rectas que pasan por los
+ * nodos (vertical, 150° y 30°), lo bastante largas para cubrir [l] más
+ * [margen]. Quien dibuja recorta al rectángulo.
+ */
+fun lineasCuadriculaTriangular(l: Limites, margen: Double): List<Segmento> {
+    val minX = l.minX - margen
+    val maxX = l.maxX + margen
+    val minY = l.minY - margen
+    val maxY = l.maxY + margen
+    val diagonal = hypot(maxX - minX, maxY - minY)
+    val lineas = mutableListOf<Segmento>()
+
+    // Verticales (dirección v0): x = -b·√3/2.
+    val bDesde = ceil(-maxX / RAIZ3_MEDIOS).toInt()
+    val bHasta = floor(-minX / RAIZ3_MEDIOS).toInt()
+    for (b in bDesde..bHasta) {
+        val x = -b * RAIZ3_MEDIOS
+        lineas.add(Segmento(x, minY, x, maxY))
+    }
+
+    // Las otras dos familias (v1 = 150° y v1 - v0 = 210°) son rectas de
+    // pendiente ∓1/√3. La que pasa por el nodo (a, b) corta x = 0 en y = a
+    // (pendiente -1/√3) o en y = a + b (pendiente 1/√3): siempre en un entero,
+    // y cada entero es el corte de una recta de la red.
+    for (pendiente in listOf(-1 / Math.sqrt(3.0), 1 / Math.sqrt(3.0))) {
+        // Corte con x = 0 de una recta que pasa por (x, y): y - pendiente·x.
+        val cortes = listOf(minY - pendiente * minX, minY - pendiente * maxX, maxY - pendiente * minX, maxY - pendiente * maxX)
+        val desde = floor(cortes.min()).toInt()
+        val hasta = ceil(cortes.max()).toInt()
+        for (c in desde..hasta) {
+            val c0 = c.toDouble()
+            val dx = diagonal * 2
+            lineas.add(Segmento(minX - dx, c0 + pendiente * (minX - dx), maxX + dx, c0 + pendiente * (maxX + dx)))
+        }
+    }
+    return lineas
+}
 
 private fun distancia(a: Punto, b: Punto): Double = hypot(a.x - b.x, a.y - b.y)
 

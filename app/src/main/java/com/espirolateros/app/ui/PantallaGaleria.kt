@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.espirolateros.app.datos.FilaFavorito
+import com.espirolateros.app.geometria.Red
 
 /** Figuras pintadas en esta sesión. */
 @Composable
@@ -91,9 +92,13 @@ fun PantallaGaleria(vm: EspiroViewModel) {
                         clave = "g-${elemento.id}",
                         favorita = favorita,
                         alCargar = { vm.cargarDesdeGaleria(elemento) },
-                        acciones = listOf(
-                            if (favorita) AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
-                            else AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) },
+                        // Prototipo: las figuras triangulares no van a Supabase.
+                        acciones = listOfNotNull(
+                            when {
+                                elemento.config.red == Red.TRIANGULAR -> null
+                                favorita -> AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
+                                else -> AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) }
+                            },
                             AccionTarjeta("Borrar", Icons.Outlined.Delete) { vm.borrarDeGaleria(elemento) },
                         ),
                     )
@@ -255,7 +260,7 @@ private fun textoTarjeta(elemento: ElementoGaleria): String =
     } else {
         val grados = elemento.entrada.grados.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         "${elemento.entrada.patron} · ${grados.joinToString(" ") { "$it°" }}"
-    }
+    } + if (elemento.config.red == Red.TRIANGULAR) " · △" else ""
 
 // El dibujo ocupa casi toda la tarjeta y debajo va una línea con el patrón.
 // Tocar carga la figura en el editor; mantener pulsado abre las acciones

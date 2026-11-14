@@ -23,6 +23,7 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 - **Favoritos** sincronizados con Supabase (inicio de sesión con email y contraseña).
 - **Exportación a SVG**.
 - **Tema claro, oscuro o el del sistema**.
+- **Cuadrícula triangular** *(prototipo, solo Android)*: con ángulos de 60° y 120°, en patrón simple y complejo. Ver [Cuadrícula triangular](#cuadrícula-triangular-prototipo).
 
 ## Requisitos
 
@@ -74,7 +75,7 @@ app/src/main/java/com/espirolateros/app/
     └── Tema.kt                  Colores y tipografía
 ```
 
-El paquete `geometria` es un port directo de los módulos JavaScript de la web (`js/geometria.js`, `js/config.js`, `js/exportar.js`) y está cubierto por los tests de `app/src/test/.../GeometriaTest.kt`.
+El paquete `geometria` es un port directo de los módulos JavaScript de la web (`js/geometria.js`, `js/config.js`, `js/exportar.js`) y está cubierto por los tests de `app/src/test/.../GeometriaTest.kt`. La cuadrícula triangular, que no existe en la web, tiene sus propios tests en `GeometriaTriangularTest.kt`.
 
 ## Cómo se genera una figura
 
@@ -82,6 +83,21 @@ El paquete `geometria` es un port directo de los módulos JavaScript de la web (
 2. Por cada tramo del patrón avanza `n` pasos unitarios y gira el complementario del ángulo indicado (`180° − ángulo`). Así, el ángulo que escribe el usuario es el que se ve en el vértice.
 3. Repite el patrón hasta volver al origen con el rumbo inicial (**figura cerrada**) o hasta llegar a los límites de seguridad (10 000 repeticiones o 5 000 segmentos). En ese caso la figura queda **abierta**.
 4. Los segmentos repetidos se descartan, y los que quedan se agrupan en polilíneas para el trazado y las esquinas redondeadas.
+
+La tortuga se mueve siempre por coordenadas enteras de una red (`enum Red` en `Geometria.kt`), y cada segmento se pasa a coordenadas reales solo al guardarlo. Así la detección de cierre y de segmentos repetidos es exacta en cualquier red.
+
+## Cuadrícula triangular (prototipo)
+
+Con la cuadrícula cuadrada solo valen 45°, 90° y 135°. Para ángulos de 60° o 120° hace falta otra red: la **triangular** (isométrica), donde la tortuga avanza en 6 direcciones separadas 60°.
+
+- **Cómo activarla:** en Ajustes, con el interruptor «Cuadrícula triangular». Los ángulos permitidos pasan a ser **60° y 120°** y los que no valen se cambian solos. Al abrir la app siempre empieza en la cuadrada.
+- **Qué incluye:** patrón simple y complejo, Aleatorio, esquinas curvas, exportación a SVG, galería y un fondo de triángulos. El resumen del patrón y las tarjetas de la galería muestran «△».
+- **Cuándo cierra una figura:** con `n` tramos, cada repetición gira la figura `n × (180° − ángulo)`. Si `n` no es múltiplo de 3, cierra siempre. Si lo es, solo cierra cuando una repetición no desplaza la tortuga (por ejemplo `1,1,1` a 60°). Con 90° pasa lo mismo con los múltiplos de 4.
+- **Limitación:** las figuras triangulares **no se pueden guardar en favoritos**, porque la web aún no entiende esta red y las dos apps comparten la tabla. Solo están disponibles en la galería de la sesión.
+
+Ejemplos para probar: `1` a 60° (triángulo), `1` a 120° (hexágono), `1,1,2` a 120°.
+
+<img src="docs/capturas/triangular.png" width="200" alt="Figura aleatoria a 60° y 120° sobre la cuadrícula triangular">
 
 ## Favoritos y Supabase
 

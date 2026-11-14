@@ -15,10 +15,10 @@ import com.espirolateros.app.datos.NuevoFavorito
 import com.espirolateros.app.datos.RepositorioFavoritos
 import com.espirolateros.app.datos.ResultadoAgregar
 import com.espirolateros.app.datos.ResultadoRegistro
-import com.espirolateros.app.geometria.ANGULOS_PERMITIDOS
 import com.espirolateros.app.geometria.Config
 import com.espirolateros.app.geometria.Figura
 import com.espirolateros.app.geometria.Grupo
+import com.espirolateros.app.geometria.Red
 import com.espirolateros.app.geometria.angulosInvalidos
 import com.espirolateros.app.geometria.configsIguales
 import com.espirolateros.app.geometria.generarEspirolateral
@@ -81,6 +81,8 @@ data class Formulario(
     val patron: String = "1,1,2",
     val grados: String = "45",
     val complejo: Boolean = false,
+    /** Prototipo: cuadrícula triangular (60°/120°). No se guarda entre arranques. */
+    val triangular: Boolean = false,
     val grupos: List<GrupoEdicion> = emptyList(),
     val escala: String = "1",
     val color: String = "#000000",
@@ -282,7 +284,26 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         formulario = formulario.copy(complejo = complejo, grupos = grupos)
     }
 
-    private fun nuevoGrupo(longitudes: String = "", anguloVisible: Double = 45.0, color: String? = null) =
+    /** Red del formulario actual. */
+    val red: Red get() = if (formulario.triangular) Red.TRIANGULAR else Red.CUADRADA
+
+    // Al cambiar de red, los ángulos que no valen en la nueva pasan al primero
+    // que sí vale (45 o 60), para que «Pintar» funcione a la primera.
+    fun fijarTriangular(triangular: Boolean) {
+        val nuevaRed = if (triangular) Red.TRIANGULAR else Red.CUADRADA
+        val porDefecto = nuevaRed.angulosPermitidos.first()
+        val grados = parsearLista(formulario.grados)
+        val gradosValidos = grados.isNotEmpty() && angulosInvalidos(grados, nuevaRed).isEmpty()
+        formulario = formulario.copy(
+            triangular = triangular,
+            grados = if (gradosValidos) formulario.grados else numeroTexto(porDefecto),
+            grupos = formulario.grupos.map {
+                if (it.anguloVisible in nuevaRed.angulosPermitidos) it else it.copy(anguloVisible = porDefecto)
+            },
+        )
+    }
+
+    private fun nuevoGrupo(longitudes: String = "", anguloVisible: Double = red.angulosPermitidos.first(), color: String? = null) =
         GrupoEdicion(contadorGrupos++, longitudes, anguloVisible, color ?: formulario.color)
 
     fun anadirGrupo() { formulario = formulario.copy(grupos = formulario.grupos + nuevoGrupo()) }
@@ -302,7 +323,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         if (actual != null && actual.complejo && hayFigura()) {
             val grupos = actual.grupos.map { it.copy(color = color) }
             config = actual.copy(grupos = grupos, color = color)
-            figura = generarPatronComplejo(grupos)
+            figura = generarPatronComplejo(grupos, actual.red)
             repintarSinAnimar()
         }
     }
@@ -321,13 +342,13 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         val grosor = parsearNumero(f.grosor)?.toInt()?.takeIf { it > 0 } ?: 1
         val radio = f.radioEsquina / 100.0
         return if (f.complejo) {
-            Config(complejo = true, grupos = leerGrupos(), color = f.color, grosor = grosor, curvas = f.curvas, radioEsquina = radio)
+            Config(complejo = true, grupos = leerGrupos(), color = f.color, grosor = grosor, curvas = f.curvas, radioEsquina = radio, red = red)
         } else {
             Config(
                 complejo = false,
                 patron = parsearLongitudes(f.patron),
                 angulosEntrada = parsearLista(f.grados),
-                color = f.color, grosor = grosor, curvas = f.curvas, radioEsquina = radio,
+                color = f.color, grosor = grosor, curvas = f.curvas, radioEsquina = radio, red = red,
             )
         }
     }
@@ -432,7 +453,8 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
         if (nueva.complejo) {
             if (nueva.grupos.isEmpty()) {
-                mostrarMensaje("Añade al menos un grupo con longitudes válidas (p. ej. 1,2 a 45°).", TipoMensaje.ERROR)
+                val ejemplo = numeroTexto(nueva.red.angulosPermitidos.first())
+                mostrarMensaje("Añade al menos un grupo con longitudes válidas (p. ej. 1,2 a $ejemplo°).", TipoMensaje.ERROR)
                 return
             }
         } else {
@@ -440,10 +462,10 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
                 mostrarMensaje("Escribe un patrón (p. ej. 1,1,2) y al menos un ángulo.", TipoMensaje.ERROR)
                 return
             }
-            val invalidos = angulosInvalidos(nueva.angulosEntrada)
+            val invalidos = angulosInvalidos(nueva.angulosEntrada, nueva.red)
             if (invalidos.isNotEmpty()) {
                 val lista = invalidos.joinToString(", ") { numeroTexto(it) }
-                mostrarMensaje("Los ángulos deben ser 45, 90 o 135 (no válido: $lista).", TipoMensaje.ERROR)
+                mostrarMensaje("Los ángulos deben ser ${textoAngulos(nueva.red)} (no válido: $lista).", TipoMensaje.ERROR)
                 return
             }
         }
@@ -461,14 +483,15 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         botonPintando = BotonPintado.ALEATORIO
         val complejo = formulario.complejo
         val colorBase = formulario.color
+        val redActual = red
         viewModelScope.launch {
             if (complejo) {
-                val (grupos, figura) = withContext(Dispatchers.Default) { buscarComplejo(colorBase) }
+                val (grupos, figura) = withContext(Dispatchers.Default) { buscarComplejo(colorBase, redActual) }
                 guardarEnHistorial()
                 formulario = formulario.copy(grupos = filasDeGrupos(grupos))
                 aplicarFiguraGenerada(leerConfiguracion(), figura, BotonPintado.ALEATORIO)
             } else {
-                val (patron, angulosEntrada, figura) = withContext(Dispatchers.Default) { buscarSimple() }
+                val (patron, angulosEntrada, figura) = withContext(Dispatchers.Default) { buscarSimple(redActual) }
                 guardarEnHistorial()
                 formulario = formulario.copy(
                     patron = patron.joinToString(","),
@@ -480,23 +503,24 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // Si no hay suerte en INTENTOS_ALEATORIO_MAX intentos, recurre a un
-    // cuadrado simple (patrón [1], ángulo 90), que siempre cierra.
-    private fun buscarSimple(): Triple<List<Int>, List<Double>, Figura> {
+    // polígono simple (patrón [1]: cuadrado a 90° o hexágono a 120°), que
+    // siempre cierra.
+    private fun buscarSimple(red: Red): Triple<List<Int>, List<Double>, Figura> {
         for (intento in 0 until INTENTOS_ALEATORIO_MAX) {
             val p = List(2 + Random.nextInt(7)) { 1 + Random.nextInt(7) }
-            val a = List(1 + Random.nextInt(10)) { ANGULOS_PERMITIDOS.random() }
-            val f = generarEspirolateral(p, a.map(::giroDesdeAnguloVisible))
+            val a = List(1 + Random.nextInt(10)) { red.angulosPermitidos.random() }
+            val f = generarEspirolateral(p, a.map(::giroDesdeAnguloVisible), red)
             if (f.cerrada && f.segmentos.isNotEmpty()) return Triple(p, a, f)
         }
         val patron = listOf(1)
-        val angulosEntrada = listOf(90.0)
-        return Triple(patron, angulosEntrada, generarEspirolateral(patron, angulosEntrada.map(::giroDesdeAnguloVisible)))
+        val angulosEntrada = listOf(if (red == Red.TRIANGULAR) 120.0 else 90.0)
+        return Triple(patron, angulosEntrada, generarEspirolateral(patron, angulosEntrada.map(::giroDesdeAnguloVisible), red))
     }
 
     // Cada grupo con un ángulo DISTINTO; todos con el color actual del trazo.
-    private fun gruposAleatorios(color: String): List<Grupo> {
+    private fun gruposAleatorios(color: String, red: Red): List<Grupo> {
         val cantidad = 2 + Random.nextInt(2)
-        return ANGULOS_PERMITIDOS.shuffled().take(cantidad).map { anguloVisible ->
+        return red.angulosPermitidos.shuffled().take(cantidad).map { anguloVisible ->
             Grupo(
                 longitudes = List(1 + Random.nextInt(5)) { 1 + Random.nextInt(7) },
                 anguloVisible = anguloVisible,
@@ -505,14 +529,14 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun buscarComplejo(colorBase: String): Pair<List<Grupo>, Figura> {
+    private fun buscarComplejo(colorBase: String, red: Red): Pair<List<Grupo>, Figura> {
         for (intento in 0 until INTENTOS_ALEATORIO_MAX) {
-            val g = gruposAleatorios(colorBase)
-            val f = generarPatronComplejo(g)
+            val g = gruposAleatorios(colorBase, red)
+            val f = generarPatronComplejo(g, red)
             if (f.cerrada && f.segmentos.isNotEmpty()) return g to f
         }
-        val grupos = listOf(Grupo(listOf(1), 90.0, colorBase))
-        return grupos to generarPatronComplejo(grupos)
+        val grupos = listOf(Grupo(listOf(1), if (red == Red.TRIANGULAR) 120.0 else 90.0, colorBase))
+        return grupos to generarPatronComplejo(grupos, red)
     }
 
     private fun filasDeGrupos(grupos: List<Grupo>): List<GrupoEdicion> =
@@ -533,12 +557,13 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     // Deja el formulario como estaba cuando se generó la figura, sea cual sea
     // el modo.
     private fun aplicarConfigAlFormulario(c: Config, e: Entrada?) {
+        val triangular = c.red == Red.TRIANGULAR
         formulario = if (c.complejo) {
-            formulario.copy(complejo = true, grupos = filasDeGrupos(c.grupos))
+            formulario.copy(complejo = true, triangular = triangular, grupos = filasDeGrupos(c.grupos))
         } else if (e != null) {
-            formulario.copy(complejo = false, patron = e.patron, grados = e.grados)
+            formulario.copy(complejo = false, triangular = triangular, patron = e.patron, grados = e.grados)
         } else {
-            formulario.copy(complejo = false)
+            formulario.copy(complejo = false, triangular = triangular)
         }
     }
 
@@ -728,6 +753,12 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     // Estrella de las tarjetas de la galería: alterna sin confirmación.
     fun alternarFavorito(elemento: ElementoGaleria) {
+        // Prototipo: la web no entiende la red triangular, así que estas
+        // figuras no se escriben en la tabla compartida.
+        if (elemento.config.red == Red.TRIANGULAR) {
+            mostrarMensaje("Los favoritos aún no están disponibles en la cuadrícula triangular.", TipoMensaje.AVISO)
+            return
+        }
         if (emailSesion == null) {
             mostrarMensaje("Inicia sesión para guardar favoritos.", TipoMensaje.AVISO)
             return
@@ -835,4 +866,10 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
             mostrarMensaje("Sesión cerrada.", TipoMensaje.EXITO)
         }
     }
+}
+
+/** «45, 90 o 135» / «60 o 120». */
+fun textoAngulos(red: Red): String {
+    val textos = red.angulosPermitidos.map { numeroTexto(it) }
+    return if (textos.size == 1) textos[0] else textos.dropLast(1).joinToString(", ") + " o " + textos.last()
 }

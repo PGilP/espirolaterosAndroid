@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,10 +61,12 @@ import com.espirolateros.app.geometria.Figura
 import com.espirolateros.app.geometria.Limites
 import com.espirolateros.app.geometria.Linea
 import com.espirolateros.app.geometria.PIXELES_POR_UNIDAD
+import com.espirolateros.app.geometria.Red
 import com.espirolateros.app.geometria.colocar
 import com.espirolateros.app.geometria.construirTrazado
 import com.espirolateros.app.geometria.factorParaEncajar
 import com.espirolateros.app.geometria.limites
+import com.espirolateros.app.geometria.lineasCuadriculaTriangular
 import com.espirolateros.app.geometria.rangoCuadricula
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -411,16 +414,29 @@ private fun DrawScope.dibujarTrazado(
     val medioY = (t.limites.minY + t.limites.maxY) / 2
     fun tx(x: Double) = (t.centroX + (x - medioX) * t.factor).toFloat()
     fun ty(y: Double) = (t.centroY + (y - medioY) * t.factor).toFloat()
-    val rango = rangoCuadricula(t.limites, MARGEN_CUADRICULA)
-    var x = rango.minX
-    while (x <= rango.maxX) {
-        drawLine(colorCuadricula, Offset(tx(x), ty(rango.minY)), Offset(tx(x), ty(rango.maxY)), grosorCuadricula)
-        x += 1
-    }
-    var y = rango.minY
-    while (y <= rango.maxY) {
-        drawLine(colorCuadricula, Offset(tx(rango.minX), ty(y)), Offset(tx(rango.maxX), ty(y)), grosorCuadricula)
-        y += 1
+    if (config?.red == Red.TRIANGULAR) {
+        // Red de triángulos recortada al rectángulo figura + margen.
+        val l = t.limites
+        clipRect(
+            left = tx(l.minX - MARGEN_CUADRICULA), top = ty(l.minY - MARGEN_CUADRICULA),
+            right = tx(l.maxX + MARGEN_CUADRICULA), bottom = ty(l.maxY + MARGEN_CUADRICULA),
+        ) {
+            for (s in lineasCuadriculaTriangular(l, MARGEN_CUADRICULA)) {
+                drawLine(colorCuadricula, Offset(tx(s.x1), ty(s.y1)), Offset(tx(s.x2), ty(s.y2)), grosorCuadricula)
+            }
+        }
+    } else {
+        val rango = rangoCuadricula(t.limites, MARGEN_CUADRICULA)
+        var x = rango.minX
+        while (x <= rango.maxX) {
+            drawLine(colorCuadricula, Offset(tx(x), ty(rango.minY)), Offset(tx(x), ty(rango.maxY)), grosorCuadricula)
+            x += 1
+        }
+        var y = rango.minY
+        while (y <= rango.maxY) {
+            drawLine(colorCuadricula, Offset(tx(rango.minX), ty(y)), Offset(tx(rango.maxX), ty(y)), grosorCuadricula)
+            y += 1
+        }
     }
 
     val cfg = config ?: return
