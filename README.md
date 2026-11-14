@@ -91,9 +91,10 @@ La tortuga se mueve siempre por coordenadas enteras de una red (`enum Red` en `G
 Con la cuadrícula cuadrada solo valen 45°, 90° y 135°. Para ángulos de 60° o 120° hace falta otra red: la **triangular** (isométrica), donde la tortuga avanza en 6 direcciones separadas 60°.
 
 - **Cómo activarla:** en Ajustes, con el interruptor «Cuadrícula triangular». Los ángulos permitidos pasan a ser **60° y 120°** y los que no valen se cambian solos. Al abrir la app siempre empieza en la cuadrada.
-- **Qué incluye:** patrón simple y complejo, Aleatorio, esquinas curvas, exportación a SVG, galería y un fondo de triángulos. El resumen del patrón y las tarjetas de la galería muestran «△».
+- **Qué incluye:** patrón simple y complejo, Aleatorio, esquinas curvas, exportación a SVG, galería, favoritos y un fondo de triángulos. El resumen del patrón y las tarjetas de la galería muestran «△».
 - **Cuándo cierra una figura:** con `n` tramos, cada repetición gira la figura `n × (180° − ángulo)`. Si `n` no es múltiplo de 3, cierra siempre. Si lo es, solo cierra cuando una repetición no desplaza la tortuga (por ejemplo `1,1,1` a 60°). Con 90° pasa lo mismo con los múltiplos de 4.
-- **Limitación:** las figuras triangulares **no se pueden guardar en favoritos**, porque la web aún no entiende esta red y las dos apps comparten la tabla. Solo están disponibles en la galería de la sesión.
+- **Favoritos:** se guardan en la misma tabla de Supabase, sin columnas nuevas. La red no se guarda: al leer un favorito se **deduce de sus ángulos** (`redDeAngulos` en `Config.kt`). Como los ángulos de las dos redes no coinciden (45/90/135 frente a 60/120), si todos son 60 o 120 la figura es triangular y, si no, cuadrada.
+- **Versión web:** no admite la cuadrícula triangular. Los favoritos triangulares aparecerán también allí, pero no se dibujarán bien.
 
 Ejemplos para probar: `1` a 60° (triángulo), `1` a 120° (hexágono), `1,1,2` a 120°.
 
@@ -106,7 +107,7 @@ Los favoritos se guardan en la tabla `favoritos` del mismo proyecto de Supabase 
 | Columna | Contenido |
 |---|---|
 | `patron` | Longitudes (`1,1,2`) o, en patrón complejo, los grupos serializados (`1,2 a 90° #rrggbb y …`) |
-| `grados` | Ángulos separados por comas. Vacío en un patrón complejo |
+| `grados` | Ángulos separados por comas. Vacío en un patrón complejo. Si todos son 60 o 120, la figura es de cuadrícula triangular |
 | `color`, `grosor` | Color y ancho de línea |
 | `esquinas`, `radio_esquina` | `rectas` o `curvas`, y el radio en una escala de 0 a 100 |
 

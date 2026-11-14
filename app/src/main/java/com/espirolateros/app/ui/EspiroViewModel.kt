@@ -21,6 +21,7 @@ import com.espirolateros.app.geometria.Grupo
 import com.espirolateros.app.geometria.Red
 import com.espirolateros.app.geometria.angulosInvalidos
 import com.espirolateros.app.geometria.configsIguales
+import com.espirolateros.app.geometria.conRedDeducida
 import com.espirolateros.app.geometria.generarEspirolateral
 import com.espirolateros.app.geometria.generarFigura
 import com.espirolateros.app.geometria.generarPatronComplejo
@@ -278,9 +279,10 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     fun fijarRadioEsquina(radio: Int) { formulario = formulario.copy(radioEsquina = radio.coerceIn(5, 100)) }
 
     fun fijarComplejo(complejo: Boolean) {
-        // La primera vez arranca con una fila en blanco, para no dejar el
-        // panel sin pistas.
-        val grupos = if (complejo && formulario.grupos.isEmpty()) listOf(nuevoGrupo()) else formulario.grupos
+        // La primera vez arranca con un grupo ya relleno con el patrón y el
+        // primer ángulo del modo simple: una fila vacía solo mostraba el
+        // texto de ejemplo en gris, que parecía un valor de verdad.
+        val grupos = if (complejo && formulario.grupos.isEmpty()) listOf(grupoDesdeModoSimple()) else formulario.grupos
         formulario = formulario.copy(complejo = complejo, grupos = grupos)
     }
 
@@ -305,6 +307,13 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun nuevoGrupo(longitudes: String = "", anguloVisible: Double = red.angulosPermitidos.first(), color: String? = null) =
         GrupoEdicion(contadorGrupos++, longitudes, anguloVisible, color ?: formulario.color)
+
+    private fun grupoDesdeModoSimple(): GrupoEdicion {
+        val longitudes = parsearLongitudes(formulario.patron).ifEmpty { listOf(1, 2) }
+        val angulo = parsearLista(formulario.grados).firstOrNull { it in red.angulosPermitidos }
+            ?: red.angulosPermitidos.first()
+        return nuevoGrupo(longitudes.joinToString(","), angulo)
+    }
 
     fun anadirGrupo() { formulario = formulario.copy(grupos = formulario.grupos + nuevoGrupo()) }
 
@@ -693,11 +702,12 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
                 complejo = false, patron = parsearLongitudes(fila.patron), angulosEntrada = parsearLista(fila.grados),
                 color = fila.color, grosor = fila.grosor, curvas = curvas, radioEsquina = radio,
             )
-        }
+        }.conRedDeducida()
         return ElementoGaleria(c, generarFigura(c), Entrada(fila.patron, fila.grados))
     }
 
     // Solo lo que define la forma; el aspecto no cuenta para comparar.
+    // La red no se guarda en Supabase: se deduce de los ángulos.
     private fun reconstruirConfigGeometrica(fila: FilaFavorito): Config =
         if (filaEsComplejo(fila)) {
             Config(complejo = true, grupos = parsearGruposTexto(fila.patron), color = "", grosor = 1, curvas = false, radioEsquina = 0.0)
@@ -706,7 +716,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
                 complejo = false, patron = parsearLongitudes(fila.patron), angulosEntrada = parsearLista(fila.grados),
                 color = "", grosor = 1, curvas = false, radioEsquina = 0.0,
             )
-        }
+        }.conRedDeducida()
 
     private fun filaFavoritaDe(c: Config): FilaFavorito? =
         configsFavoritas.firstOrNull { configsIguales(it.second, c) }?.first
@@ -753,12 +763,6 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     // Estrella de las tarjetas de la galería: alterna sin confirmación.
     fun alternarFavorito(elemento: ElementoGaleria) {
-        // Prototipo: la web no entiende la red triangular, así que estas
-        // figuras no se escriben en la tabla compartida.
-        if (elemento.config.red == Red.TRIANGULAR) {
-            mostrarMensaje("Los favoritos aún no están disponibles en la cuadrícula triangular.", TipoMensaje.AVISO)
-            return
-        }
         if (emailSesion == null) {
             mostrarMensaje("Inicia sesión para guardar favoritos.", TipoMensaje.AVISO)
             return

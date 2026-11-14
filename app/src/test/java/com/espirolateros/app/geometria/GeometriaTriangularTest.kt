@@ -108,6 +108,50 @@ class GeometriaTriangularTest {
     }
 
     @Test
+    fun redDeducidaDeLosAngulos() {
+        assertEquals(Red.TRIANGULAR, redDeAngulos(listOf(60.0)))
+        assertEquals(Red.TRIANGULAR, redDeAngulos(listOf(60.0, 120.0, 60.0)))
+        assertEquals(Red.CUADRADA, redDeAngulos(listOf(45.0, 90.0)))
+        assertEquals(Red.CUADRADA, redDeAngulos(listOf(60.0, 45.0)))
+        assertEquals(Red.CUADRADA, redDeAngulos(emptyList()))
+    }
+
+    // Lo que se guarda en Supabase (texto de patrón y grados) basta para
+    // recuperar la misma figura triangular, en modo simple y complejo.
+    @Test
+    fun favoritoTriangularSobreviveAlTextoDeSupabase() {
+        val simple = Config(
+            false, patron = listOf(1, 1, 2), angulosEntrada = listOf(120.0),
+            color = "#000000", grosor = 1, curvas = false, radioEsquina = 0.6, red = Red.TRIANGULAR,
+        )
+        val simpleLeido = Config(
+            false, patron = parsearLongitudes("1,1,2"), angulosEntrada = parsearLista("120"),
+            color = "#000000", grosor = 1, curvas = false, radioEsquina = 0.6,
+        ).conRedDeducida()
+        assertEquals(Red.TRIANGULAR, simpleLeido.red)
+        assertTrue(configsIguales(simple, simpleLeido))
+        assertEquals(generarFigura(simple), generarFigura(simpleLeido))
+
+        val grupos = listOf(Grupo(listOf(1), 60.0, "#ff0000"), Grupo(listOf(2), 120.0, "#0000ff"))
+        val complejo = Config(true, grupos = grupos, color = "#000000", grosor = 1, curvas = false, radioEsquina = 0.6, red = Red.TRIANGULAR)
+        val complejoLeido = Config(
+            true, grupos = parsearGruposTexto(serializarGrupos(grupos)),
+            color = "#000000", grosor = 1, curvas = false, radioEsquina = 0.6,
+        ).conRedDeducida()
+        assertEquals(Red.TRIANGULAR, complejoLeido.red)
+        assertTrue(configsIguales(complejo, complejoLeido))
+    }
+
+    @Test
+    fun favoritoCuadradoSigueSiendoCuadrado() {
+        val leido = Config(
+            false, patron = listOf(1, 1, 2), angulosEntrada = listOf(45.0),
+            color = "#000000", grosor = 1, curvas = false, radioEsquina = 0.6,
+        ).conRedDeducida()
+        assertEquals(Red.CUADRADA, leido.red)
+    }
+
+    @Test
     fun laRedCuadradaNoCambia() {
         // Mismo resultado con el parámetro explícito que sin él.
         val a = generarEspirolateral(listOf(1, 1, 2), listOf(giroDesdeAnguloVisible(45.0)))

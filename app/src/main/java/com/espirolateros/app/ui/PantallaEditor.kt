@@ -481,7 +481,8 @@ private fun FilaGrupo(vm: EspiroViewModel, grupo: GrupoEdicion) {
         OutlinedTextField(
             value = grupo.longitudes,
             onValueChange = { vm.cambiarGrupo(grupo.copy(longitudes = it)) },
-            placeholder = { Text("1,2") },
+            // «p. ej.» para que no se confunda con un valor ya escrito.
+            placeholder = { Text("p. ej. 1,2") },
             singleLine = true,
             modifier = Modifier.weight(1f),
         )

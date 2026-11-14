@@ -92,13 +92,9 @@ fun PantallaGaleria(vm: EspiroViewModel) {
                         clave = "g-${elemento.id}",
                         favorita = favorita,
                         alCargar = { vm.cargarDesdeGaleria(elemento) },
-                        // Prototipo: las figuras triangulares no van a Supabase.
-                        acciones = listOfNotNull(
-                            when {
-                                elemento.config.red == Red.TRIANGULAR -> null
-                                favorita -> AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
-                                else -> AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) }
-                            },
+                        acciones = listOf(
+                            if (favorita) AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
+                            else AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) },
                             AccionTarjeta("Borrar", Icons.Outlined.Delete) { vm.borrarDeGaleria(elemento) },
                         ),
                     )

@@ -54,7 +54,7 @@ data class Config(
     val curvas: Boolean,
     /** Fracción 0-1 (el formulario y Supabase usan 0-100). */
     val radioEsquina: Double,
-    /** Prototipo, solo Android: los favoritos de Supabase son siempre CUADRADA. */
+    /** Solo Android. Supabase no la guarda: al leer un favorito se deduce con [conRedDeducida]. */
     val red: Red = Red.CUADRADA,
 ) {
     val angulos: List<Double> get() = angulosEntrada.map(::giroDesdeAnguloVisible)
@@ -78,6 +78,20 @@ fun parsearGruposTexto(texto: String, colorPorDefecto: String = "#000000"): List
 /** Grupos -> texto legible; es lo que se guarda en la columna `patron`. */
 fun serializarGrupos(grupos: List<Grupo>): String =
     grupos.joinToString(" y ") { "${it.longitudes.joinToString(",")} a ${numeroTexto(it.anguloVisible)}° ${it.color}" }
+
+/**
+ * Red en la que se dibujó una figura, deducida de sus ángulos visibles: los
+ * favoritos de Supabase no guardan la red, pero los ángulos de cada red no se
+ * solapan (45/90/135 frente a 60/120). Si todos son de la triangular, es
+ * triangular; en cualquier otro caso (vacío o mezcla), cuadrada.
+ */
+fun redDeAngulos(angulosVisibles: List<Double>): Red =
+    if (angulosVisibles.isNotEmpty() && angulosVisibles.all { it in Red.TRIANGULAR.angulosPermitidos }) Red.TRIANGULAR
+    else Red.CUADRADA
+
+/** La misma configuración con la red deducida de sus ángulos. */
+fun Config.conRedDeducida(): Config =
+    copy(red = redDeAngulos(if (complejo) grupos.map { it.anguloVisible } else angulosEntrada))
 
 fun generarFigura(config: Config): Figura =
     if (config.complejo) generarPatronComplejo(config.grupos, config.red)
