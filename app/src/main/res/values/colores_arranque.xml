@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de carga en tema claro (la versión oscura está en values-night).
+     Parecidos al fondo y al primario de la app para que el paso a Compose no
+     se note. -->
+<resources>
+    <color name="fondo_arranque">#FBF8FF</color>
+    <color name="espiral_arranque">#4F46E5</color>
+    <!-- Fondo claro: iconos oscuros en las barras del sistema. -->
+    <bool name="barras_con_iconos_oscuros">true</bool>
+</resources>

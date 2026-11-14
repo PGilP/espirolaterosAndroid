@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pantalla de carga en tema oscuro: sin destello blanco al abrir. -->
+<resources>
+    <color name="fondo_arranque">#121318</color>
+    <color name="espiral_arranque">#818CF8</color>
+    <bool name="barras_con_iconos_oscuros">false</bool>
+</resources>

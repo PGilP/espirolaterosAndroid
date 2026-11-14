@@ -102,6 +102,8 @@ No hay inyección de dependencias, base de datos local ni navegación: una sola 
 4. Historial (deshacer): pila de `Instantanea(config, figura, entrada)`, hasta 300. La galería: `ElementoGaleria`, hasta 300, sin duplicados según `configsIguales`.
 5. Favoritos: filas de Supabase → `construirDesdeFila` / `reconstruirConfigGeometrica` (con `.conRedDeducida()`) → `ElementoGaleria`.
 
+Pantalla de carga: `installSplashScreen()` en `MainActivity` (antes de `super.onCreate`) con el tema `Theme.Espirolateros.Arranque` (`res/values/themes.xml`), icono animado `res/drawable/espiral_arranque_animada.xml` (trimPathEnd, 700 ms) y colores en `res/values{,-night}/colores_arranque.xml`. Sigue el tema **elegido en la app**: `recordarTemaParaArranque()` lo pasa al sistema con `UiModeManager.setApplicationNightMode()` (Android 12+; en 8-11 sigue al del sistema) y la actividad declara `configChanges="uiMode"` para no recrearse. El fundido de salida espera a que termine la animación del icono: `iconAnimationStartMillis` va en **hora de reloj** (`System.currentTimeMillis()`), no en `uptimeMillis` (confundirlos dejó la pantalla de carga tapando la app para siempre); la espera se limita a la duración de la animación. Las barras del sistema llevan iconos oscuros en tema claro (`windowLightStatusBar` con `@bool/barras_con_iconos_oscuros`) y su estilo se vuelve a aplicar al cambiar `uiMode`.
+
 Preferencias (`SharedPreferences "espirolateros"`): solo `modo_tema` y `velocidad`. El modo triangular **no** se guarda: la app siempre arranca en cuadrada.
 
 ## Geometría: invariantes importantes

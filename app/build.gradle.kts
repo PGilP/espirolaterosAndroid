@@ -74,6 +74,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.core:core-ktx:1.19.1")
+    // Pantalla de carga: la misma en Android 8-11 que la del sistema en 12+.
+    implementation("androidx.core:core-splashscreen:1.2.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 

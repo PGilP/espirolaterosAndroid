@@ -23,6 +23,7 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 - **Favoritos** sincronizados con Supabase (inicio de sesión con email y contraseña).
 - **Compartir y exportar**: el botón de descarga abre un menú para **compartir la imagen** (PNG) con otras apps, **guardarla en la galería** (Imágenes/Espirolateros) o **guardar un SVG**. El PNG mide 2048 px en su lado mayor, va sin cuadrícula y se elige el fondo cada vez: transparente, blanco o negro (sobre blanco, las líneas blancas salen negras, y al revés). También desde el menú de las tarjetas de la Galería y de Favoritos.
 - **Tema claro, oscuro o el del sistema**.
+- **Pantalla de carga animada**: la espiral del logo se dibuja trazo a trazo (Android 12+; en versiones anteriores, quieta), con fondo claro u oscuro según el sistema.
 - **Cuadrícula triangular** *(prototipo, solo Android)*: con ángulos de 60° y 120°, en patrón simple y complejo. Ver [Cuadrícula triangular](#cuadrícula-triangular-prototipo).
 
 ## Requisitos

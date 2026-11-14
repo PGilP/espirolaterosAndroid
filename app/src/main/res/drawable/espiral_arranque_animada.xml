@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de la pantalla de carga: la espiral del logo (M12 4v8h8v8H4V8h8)
+     dibujándose trazo a trazo, como en el lienzo. La animación solo se ve en
+     Android 12+; antes se muestra la espiral completa, quieta (trimPathEnd
+     vale 1 hasta que arranca el animador).
+
+     Tamaño según la guía del sistema para iconos sin fondo: lienzo de 288 dp,
+     con el dibujo dentro del círculo central de 192 dp. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+            <!-- El logo ocupa x,y de 4 a 20 en un lienzo de 24: centro en 12.
+                 A escala 6 mide 96 dp; 144 - 12·6 = 72 lo centra. -->
+            <group
+                android:scaleX="6"
+                android:scaleY="6"
+                android:translateX="72"
+                android:translateY="72">
+                <path
+                    android:name="espiral"
+                    android:pathData="M12,4v8h8v8H4V8h8"
+                    android:strokeColor="@color/espiral_arranque"
+                    android:strokeWidth="2"
+                    android:strokeLineCap="round"
+                    android:strokeLineJoin="round" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="espiral">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="700"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="trimPathEnd"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -1,6 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Solo cubre el arranque: el tema real (claro/oscuro) lo pinta Compose. -->
-    <style name="Theme.Espirolateros" parent="android:Theme.Material.Light.NoActionBar" />
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Tema de la ventana una vez pasada la pantalla de carga: el tema real
+         (claro/oscuro) lo pinta Compose. El fondo es el de la pantalla de carga
+         para que no haya destello entre una y otra. -->
+    <style name="Theme.Espirolateros" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_arranque</item>
+        <item name="android:windowLightStatusBar">@bool/barras_con_iconos_oscuros</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/barras_con_iconos_oscuros</item>
+    </style>
+
+    <!-- Pantalla de carga (androidx.core:core-splashscreen: la misma en
+         Android 8-11 que la del sistema en 12+). MainActivity la instala con
+         installSplashScreen() y después pasa a Theme.Espirolateros. -->
+    <style name="Theme.Espirolateros.Arranque" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fondo_arranque</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/espiral_arranque_animada</item>
+        <item name="windowSplashScreenAnimationDuration">700</item>
+        <item name="postSplashScreenTheme">@style/Theme.Espirolateros</item>
+        <!-- Sin esto, la hora y la batería salen blancas sobre el fondo claro. -->
+        <item name="android:windowLightStatusBar">@bool/barras_con_iconos_oscuros</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/barras_con_iconos_oscuros</item>
+    </style>
+
     <color name="ic_launcher_background">#4F46E5</color>
 </resources>
