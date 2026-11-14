@@ -1,0 +1,95 @@
+# Espirolateros
+
+Aplicación Android para crear, animar y guardar **espirolaterales**: figuras geométricas que dibuja una "tortuga" avanzando tramos de longitud fija y girando un ángulo constante tras cada uno, repitiendo el patrón hasta volver al punto de partida.
+
+Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros. Las dos aplicaciones comparten la misma base de datos y las mismas cuentas en Supabase, así que los favoritos guardados en una aparecen en la otra.
+
+## Funcionalidades
+
+- **Patrón simple**: una lista de longitudes de tramo (p. ej. `1,1,2`) y uno o varios ángulos (45°, 90° o 135°). Con varios ángulos, cada repetición del patrón usa el siguiente de forma cíclica.
+- **Patrón complejo**: varios grupos de tramos, cada uno con su propio ángulo y su propio color (p. ej. `1,2 a 90° #e63946 y 3 a 45° #457b9d`).
+- **Aleatorio**: genera figuras aleatorias que cierran.
+- **Trazado animado** con velocidad configurable (lenta, normal, rápida o sin animación).
+- **Esquinas rectas o redondeadas**, con radio ajustable, además de color, grosor de línea y escala.
+- **Zoom y desplazamiento** sobre el lienzo. La figura se ajusta sola para caber en pantalla.
+- **Deshacer** y limpiar el lienzo.
+- **Galería de la sesión** con las figuras generadas.
+- **Favoritos** sincronizados con Supabase (inicio de sesión con email y contraseña).
+- **Exportación a SVG**.
+- **Tema claro, oscuro o el del sistema**.
+
+## Requisitos
+
+| Componente | Versión |
+|---|---|
+| Android mínimo (`minSdk`) | 26 (Android 8.0) |
+| `targetSdk` / `compileSdk` | 35 / 37 |
+| JDK | 21 (Gradle lo descarga solo mediante el toolchain de Foojay) |
+| Android Gradle Plugin | 9.5.1 (incluye Kotlin integrado) |
+| Kotlin (plugins Compose y Serialization) | 2.4.21 |
+
+## Compilar y ejecutar
+
+Abre el proyecto en Android Studio o usa el wrapper de Gradle desde la raíz:
+
+```bash
+# Compilar el APK de depuración
+./gradlew assembleDebug
+
+# Instalarlo en un dispositivo o emulador conectado
+./gradlew installDebug
+
+# Ejecutar los tests unitarios
+./gradlew test
+```
+
+En Windows usa `gradlew.bat` en lugar de `./gradlew`.
+
+El APK de depuración queda en `app/build/outputs/apk/debug/`.
+
+## Estructura del proyecto
+
+```
+app/src/main/java/com/espirolateros/app/
+├── MainActivity.kt              Punto de entrada
+├── geometria/                   Lógica pura, sin dependencias de Android
+│   ├── Geometria.kt             Generación de la figura (tortuga), agrupado en polilíneas y esquinas redondeadas
+│   ├── Config.kt                Parseo y serialización de patrones, ángulos y grupos
+│   └── Svg.kt                   Exportación a SVG
+├── datos/
+│   └── RepositorioFavoritos.kt  Autenticación y CRUD de favoritos en Supabase
+└── ui/                          Jetpack Compose + Material 3
+    ├── App.kt                   Estructura general, pestañas y diálogo de inicio de sesión
+    ├── EspiroViewModel.kt       Estado de la app y lógica de pantalla
+    ├── PantallaEditor.kt        Formulario del patrón y ajustes
+    ├── PantallaGaleria.kt       Galería de la sesión y favoritos
+    ├── Lienzo.kt                Dibujo animado, zoom y desplazamiento
+    ├── Componentes.kt           Componentes reutilizables
+    └── Tema.kt                  Colores y tipografía
+```
+
+El paquete `geometria` es un port directo de los módulos JavaScript de la web (`js/geometria.js`, `js/config.js`, `js/exportar.js`) y está cubierto por los tests de `app/src/test/.../GeometriaTest.kt`.
+
+## Cómo se genera una figura
+
+1. La tortuga sale de `(0, 0)` mirando hacia abajo (rumbo 90°).
+2. Por cada tramo del patrón avanza `n` pasos unitarios y gira el complementario del ángulo indicado (`180° − ángulo`). Así, el ángulo que escribe el usuario es el que se ve en el vértice.
+3. Repite el patrón hasta volver al origen con el rumbo inicial (**figura cerrada**) o hasta llegar a los límites de seguridad (10 000 repeticiones o 5 000 segmentos). En ese caso la figura queda **abierta**.
+4. Los segmentos repetidos se descartan, y los que quedan se agrupan en polilíneas para el trazado y las esquinas redondeadas.
+
+## Favoritos y Supabase
+
+Los favoritos se guardan en la tabla `favoritos` del mismo proyecto de Supabase que usa la web. El **formato de texto de `patron` y `grados` debe seguir siendo idéntico al de la web** para que las dos aplicaciones lean los datos de la otra.
+
+| Columna | Contenido |
+|---|---|
+| `patron` | Longitudes (`1,1,2`) o, en patrón complejo, los grupos serializados (`1,2 a 90° #rrggbb y …`) |
+| `grados` | Ángulos separados por comas. Vacío en un patrón complejo |
+| `color`, `grosor` | Color y ancho de línea |
+| `esquinas`, `radio_esquina` | `rectas` o `curvas`, y el radio en una escala de 0 a 100 |
+
+La URL y la *publishable key* de Supabase están en el código a propósito: son de cliente y no son secretas. La seguridad la dan las políticas de Row Level Security de la tabla, por las que cada usuario solo ve y modifica sus propias filas. Hay además una restricción `unique(user_id, patron, grados)` que evita guardar dos veces el mismo favorito.
+
+## Licencias
+
+La tipografía [Outfit](https://fonts.google.com/specimen/Outfit) se distribuye bajo la SIL Open Font License; el texto completo está en `app/src/main/assets/licencias/OFL-Outfit.txt`.
