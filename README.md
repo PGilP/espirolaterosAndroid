@@ -23,6 +23,8 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 - **Galería de la sesión** con las figuras generadas.
 - **Favoritos** sincronizados con Supabase (inicio de sesión con email y contraseña).
 - **Compartir y exportar**: el botón de descarga abre un menú para **compartir la imagen** (PNG) con otras apps, **guardarla en la galería** (Imágenes/Espirolateros) o **guardar un SVG**. El PNG mide 2048 px en su lado mayor, va sin cuadrícula y se elige el fondo cada vez: transparente, blanco o negro (sobre blanco, las líneas blancas salen negras, y al revés). También desde el menú de las tarjetas de la Galería y de Favoritos.
+- **Animación en GIF**: desde el mismo menú (y las tarjetas) se puede **compartir o guardar el trazado animado** como GIF: 720 px, a la velocidad de dibujo elegida en la app, en bucle y con la figura terminada quieta 1,5 s al final. Fondo blanco o negro a elegir; suele ocupar unas decenas de KB.
+- **Pestaña Dibujo (mandalas)**: colorea por zonas la figura del editor. Toca una zona para rellenarla; con la **simetría** activada se colorean a la vez todas las zonas equivalentes (la app detecta si la figura se repite cada 90°, 120°, 60°…). Paleta con color personalizado, goma, deshacer y rehacer, borrar todo, zoom y desplazamiento. Los dibujos **se guardan solos en el móvil** y se recuperan desde «Mis dibujos», donde también se pueden compartir, guardar como PNG o borrar.
 - **Tema claro, oscuro o el del sistema**.
 - **Pantalla de carga animada**: la espiral del logo se dibuja trazo a trazo (Android 12+; en versiones anteriores, quieta), con fondo claro u oscuro según el sistema.
 - **Cuadrícula triangular** *(prototipo, solo Android)*: con ángulos de 60° y 120°, en patrón simple y complejo. Ver [Cuadrícula triangular](#cuadrícula-triangular-prototipo).
@@ -65,15 +67,20 @@ app/src/main/java/com/espirolateros/app/
 │   ├── Geometria.kt             Generación de la figura (tortuga), agrupado en polilíneas y esquinas redondeadas
 │   ├── Config.kt                Parseo y serialización de patrones, ángulos y grupos
 │   ├── Svg.kt                   Exportación a SVG
-│   └── ImagenPng.kt             Tamaño y colores del PNG (cálculos puros)
+│   ├── ImagenPng.kt             Tamaño y colores del PNG (cálculos puros)
+│   ├── Gif.kt                   Codificador de GIF animado (paleta, LZW, fotogramas)
+│   └── Regiones.kt              Zonas cerradas de una imagen y simetría de giro (pestaña Dibujo)
 ├── datos/
-│   └── RepositorioFavoritos.kt  Autenticación y CRUD de favoritos en Supabase
+│   ├── RepositorioFavoritos.kt  Autenticación y CRUD de favoritos en Supabase
+│   └── AlmacenDibujos.kt        Dibujos coloreados guardados en el móvil
 └── ui/                          Jetpack Compose + Material 3
     ├── App.kt                   Estructura general, pestañas y diálogo de inicio de sesión
     ├── EspiroViewModel.kt       Estado de la app y lógica de pantalla
     ├── PantallaEditor.kt        Formulario del patrón y ajustes
+    ├── PantallaDibujo.kt        Pestaña Dibujo: colorear, herramientas, paleta y «Mis dibujos»
+    ├── DibujoViewModel.kt       Estado de la pestaña Dibujo (zonas, rellenos, deshacer, guardado)
     ├── PantallaGaleria.kt       Galería de la sesión y favoritos
-    ├── ExportarImagen.kt        Exportación a PNG: compartir, guardar en la galería y elegir el fondo
+    ├── ExportarImagen.kt        Exportación a PNG y GIF: compartir, guardar en la galería y elegir el fondo
     ├── Lienzo.kt                Dibujo animado, zoom y desplazamiento
     ├── Componentes.kt           Componentes reutilizables
     └── Tema.kt                  Colores y tipografía

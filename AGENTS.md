@@ -74,14 +74,19 @@ app/src/main/java/com/espirolateros/app/
 │   ├── Geometria.kt   (~550 l.)    Tortuga, enum Red, generación, polilíneas, esquinas curvas, red triangular de fondo
 │   ├── Config.kt      (~110 l.)    Config/Grupo, parseo de textos, (de)serialización de grupos, redDeAngulos
 │   ├── Svg.kt         (~80 l.)     Exportación a SVG
-│   └── ImagenPng.kt   (~70 l.)     PNG: tamaño (lienzoPng), FondoPng, colorParaFondo/ajustarColoresAlFondo
+│   ├── ImagenPng.kt   (~70 l.)     PNG: tamaño (lienzoPng), FondoPng, colorParaFondo/ajustarColoresAlFondo
+│   ├── Gif.kt         (~250 l.)    GIF animado: CodificadorGif (GIF89a, bucle, LZW, solo el rectángulo que cambia), paletaGif, MapeadorPaleta
+│   └── Regiones.kt    (~150 l.)    Pestaña Dibujo: etiquetarZonas (BFS sobre la máscara de líneas), simetria/puntosSimetricos
 ├── datos/
-│   └── RepositorioFavoritos.kt     Cliente Supabase (Auth email+contraseña, Postgrest), CRUD de `favoritos`
+│   ├── RepositorioFavoritos.kt     Cliente Supabase (Auth email+contraseña, Postgrest), CRUD de `favoritos`
+│   └── AlmacenDibujos.kt           Dibujos guardados en filesDir/dibujos: <id>.json (FiguraGuardada) + <id>.png (capa de relleno)
 └── ui/
-    ├── EspiroViewModel.kt (~870 l.) TODO el estado y la lógica de pantalla (formulario, pintar, aleatorio, historial, galería, favoritos, tema)
-    ├── App.kt                      Scaffold, pestañas (Editor/Galería/Favoritos), avisos (snackbar), diálogo de inicio de sesión
-    ├── PantallaEditor.kt (~620 l.) Lienzo + barra de herramientas (MenuExportar: PNG/SVG) + hoja de ajustes (ModalBottomSheet) + editor de grupos
-    ├── ExportarImagen.kt           PNG: renderizarPng (Bitmap), compartir (FileProvider), guardar en la galería (MediaStore), diálogo de fondo; rememberExportadorPng(vm)
+    ├── EspiroViewModel.kt (~880 l.) TODO el estado y la lógica de pantalla (formulario, pintar, aleatorio, historial, galería, favoritos, tema)
+    ├── App.kt                      Scaffold, pestañas (Editor/Dibujo/Galería/Favoritos), avisos (snackbar), diálogo de inicio de sesión
+    ├── PantallaDibujo.kt           Pestaña Dibujo: LienzoColorear (toque = rellenar, zoom), BarraDibujo, paleta, «Mis dibujos»
+    ├── DibujoViewModel.kt          Estado de Dibujo (ViewModel propio): máscara, zonas, color por zona, deshacer/rehacer, guardado automático
+    ├── PantallaEditor.kt (~640 l.) Lienzo + barra de herramientas (MenuExportar: PNG/GIF/SVG) + hoja de ajustes (ModalBottomSheet) + editor de grupos
+    ├── ExportarImagen.kt           PNG y GIF: renderizarPng / renderizarGif, compartir (FileProvider), guardar en la galería (MediaStore), diálogo de fondo; rememberExportadorPng(vm)
     ├── PantallaGaleria.kt          Galería de la sesión y pestaña Favoritos (TarjetaFigura, textoTarjeta)
     ├── Lienzo.kt (~520 l.)         Dibujo animado (PathMeasure), zoom/desplazamiento, cuadrícula de fondo, miniaturas
     ├── Componentes.kt              BotonHerramienta, BotonCuenta, MenuMas (tema/velocidad), modificadores
@@ -89,10 +94,12 @@ app/src/main/java/com/espirolateros/app/
 app/src/test/java/com/espirolateros/app/geometria/
     ├── GeometriaTest.kt            Valores de referencia sacados de la web con Node: deben seguir dando lo mismo
     ├── GeometriaTriangularTest.kt  Cuadrícula triangular (solo Android)
-    └── ImagenPngTest.kt            PNG: tamaño de la imagen y colores según el fondo
+    ├── ImagenPngTest.kt            PNG: tamaño de la imagen y colores según el fondo
+    ├── GifTest.kt                  GIF: lo comprueba con un decodificador propio (LZW con reinicios, fotogramas parciales)
+    └── RegionesTest.kt             Zonas de una máscara y simetría de las figuras
 ```
 
-No hay inyección de dependencias, base de datos local ni navegación: una sola Activity, un ViewModel (`AndroidViewModel`) y una `Vista` (`EDITOR`, `GALERIA`, `FAVORITOS`) que cambia la pestaña.
+No hay inyección de dependencias, base de datos ni navegación: una sola Activity, `EspiroViewModel` (y `DibujoViewModel` para la pestaña Dibujo) y una `Vista` (`EDITOR`, `DIBUJO`, `GALERIA`, `FAVORITOS`) que cambia la pestaña. El orden del enum es el de la barra: las transiciones usan el ordinal para el sentido.
 
 ## Flujo de datos
 
@@ -131,11 +138,21 @@ Preferencias (`SharedPreferences "espirolateros"`): `modo_tema`, `velocidad` y `
 - **La red no se guarda:** se deduce de los ángulos con `redDeAngulos` (todos en {60,120} → triangular). La web no admite la red triangular.
 - **No pidas `order=created_at`** en la consulta: en este proyecto de Supabase devuelve una lista vacía. Se ordena en el cliente.
 
-## Exportación a PNG
+## Exportación a PNG y GIF
 
-- 2048 px en el lado mayor (`LADO_MAYOR_PNG`), margen de 64 px, trazo = grosor × 5 px, sin cuadrícula. El fondo se elige en un diálogo cada vez.
-- Compartir: se escribe `cacheDir/imagenes/espirolatero.png` y se expone con un `FileProvider` de autoridad `${applicationId}.archivos` (`res/xml/rutas_compartidas.xml`).
+- PNG: 2048 px en el lado mayor (`LADO_MAYOR_PNG`), margen de 64 px, trazo = grosor × 5 px, sin cuadrícula. El fondo se elige en un diálogo cada vez.
+- GIF animado (`FormatoExportacion.GIF`): 720 px (`LADO_MAYOR_GIF`), 20 fps, la figura terminada quieta 1,5 s, bucle infinito. Fondo solo blanco o negro (en GIF la transparencia es de 1 bit y los bordes suavizados quedarían dentados). `renderizarGif` reutiliza `construirContornos` de `Lienzo.kt` (mismo orden) y la misma fórmula de duración que el lienzo con `vm.velocidad` («Sin animación» cuenta como Normal). Cada fotograma se pinta entero; el codificador solo guarda el rectángulo que cambia. Paleta: fondo + 16 tonos por color de trazo (`paletaGif`).
+- Compartir: se escribe `cacheDir/imagenes/espirolatero.{png,gif}` y se expone con un `FileProvider` de autoridad `${applicationId}.archivos` (`res/xml/rutas_compartidas.xml`).
 - Galería: `MediaStore` en `Pictures/Espirolateros`. En Android 10 o posterior no hace falta permiso; en 8 y 9 se pide `WRITE_EXTERNAL_STORAGE` (declarado con `maxSdkVersion=28`).
+
+## Pestaña Dibujo (mandalas)
+
+- Colorea **siempre la figura del editor**: `PantallaDibujo` llama a `dvm.usarFigura(vm.config, vm.figura)`. Si cambia la forma (`configsIguales` + esquinas), se guarda el dibujo anterior y empieza uno nuevo; si solo cambia el color de las líneas (p. ej. el tema), se conserva lo coloreado.
+- **Relleno por píxeles**: la figura se coloca como el PNG (`lienzoPng` con `LADO_MAYOR_DIBUJO = 1600` y `MARGEN_DIBUJO = 50`, misma proporción que el PNG de 2048/64, así la capa de color se escala sobre el PNG al exportar). Las líneas se rasterizan **sin suavizado** a 3 px (`GROSOR_MASCARA`) para que no haya huecos; `etiquetarZonas` da una zona por píxel (los de línea se reparten a la zona vecina, para que el color llegue bajo el trazo). Cada zona tiene un color (0 = sin color) y rellenar es pintar todos sus píxeles.
+- En pantalla: fondo del tema + capa de relleno (`ImageBitmap`) + líneas como vectores con el color del editor (el fondo sigue al tema; los rellenos son fijos). `dvm.version` cambia en cada relleno para repintar.
+- **Simetría**: `simetria(colocados)` busca giros de 360°/6, 4, 3, 2 que dejen la figura igual, con centro en la media de los puntos medios de los segmentos (en un triángulo no es el centro del rectángulo). Con la simetría activa, cada toque rellena las zonas de los puntos girados.
+- **Guardado automático** (solo en el móvil, `AlmacenDibujos`): al salir de la pestaña, al pasar la app a segundo plano (`ON_STOP`), al cambiar de figura y en `onCleared`. Si se quitan todos los colores, se borra. Al abrir un dibujo de «Mis dibujos», su figura pasa al editor con `vm.cargarParaDibujo(config)` (sin cambiar de pestaña) y los colores se recuperan leyendo un píxel de cada zona del PNG guardado.
+- Exportar: `ExportadorPng.exportar(..., relleno = bitmap)` pinta la capa de color bajo las líneas en `renderizarPng`.
 
 ## Convenciones y preferencias del usuario
 

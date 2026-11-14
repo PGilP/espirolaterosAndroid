@@ -43,7 +43,8 @@ import kotlin.random.Random
 
 // === APLICACIÓN === (port de js/main.js: estado y acciones, sin interfaz)
 
-enum class Vista { EDITOR, GALERIA, FAVORITOS }
+/** Pestañas, en el orden de la barra (las transiciones usan el ordinal para el sentido). */
+enum class Vista { EDITOR, DIBUJO, GALERIA, FAVORITOS }
 
 enum class TipoMensaje { EXITO, AVISO, ERROR }
 
@@ -634,6 +635,19 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         val actual = colorPorDefecto()
         fun ajustar(color: String) = if (color.equals(otro, ignoreCase = true)) actual else color
         return c.copy(color = ajustar(c.color), grupos = c.grupos.map { it.copy(color = ajustar(it.color)) })
+    }
+
+    /**
+     * Pone [c] en el editor sin cambiar de pestaña: lo usa la pestaña Dibujo
+     * al abrir un dibujo guardado, porque siempre colorea la figura del editor.
+     */
+    fun cargarParaDibujo(c: Config) {
+        val entrada = if (c.complejo) Entrada(serializarGrupos(c.grupos), "")
+        else Entrada(c.patron.joinToString(","), c.angulosEntrada.joinToString(",") { numeroTexto(it) })
+        guardarEnHistorial()
+        claveOrigen = null
+        restaurarFigura(Instantanea(adaptarAlTema(c), generarFigura(c), entrada))
+        repintarSinAnimar()
     }
 
     fun cargarDesdeGaleria(elemento: ElementoGaleria) {

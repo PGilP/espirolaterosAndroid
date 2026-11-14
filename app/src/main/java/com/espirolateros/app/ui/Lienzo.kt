@@ -126,11 +126,12 @@ fun construirRutas(subtrazados: List<List<Comando>>): List<RutaColor> {
 }
 
 /** Un tramo continuo de un solo color (un único contorno) y su longitud. */
-private class Contorno(val color: Color, val ruta: Path, val longitud: Float)
+internal class Contorno(val color: Color, val ruta: Path, val longitud: Float)
 
 // Como construirRutas(), pero con un Path por contorno: PathMeasure solo mide
 // y corta el contorno en curso, y el trazado progresivo necesita ambas cosas.
-private fun construirContornos(subtrazados: List<List<Comando>>): List<Contorno> {
+// También lo usa el GIF animado, para dibujarse en el mismo orden.
+internal fun construirContornos(subtrazados: List<List<Comando>>): List<Contorno> {
     val medidor = PathMeasure()
     val contornos = mutableListOf<Contorno>()
     var ruta: Path? = null

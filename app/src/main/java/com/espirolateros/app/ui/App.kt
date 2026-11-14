@@ -24,9 +24,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -139,6 +141,7 @@ fun AppEspirolateros(vm: EspiroViewModel) {
                     CompositionLocalProvider(LocalAmbitoVisibilidad provides this) {
                         when (vista) {
                             Vista.EDITOR -> PantallaEditor(vm)
+                            Vista.DIBUJO -> PantallaDibujo(vm)
                             Vista.GALERIA -> PantallaGaleria(vm)
                             Vista.FAVORITOS -> PantallaFavoritos(vm)
                         }
@@ -206,6 +209,7 @@ private fun Pestanas(vm: EspiroViewModel) {
 
     ShortNavigationBar {
         Pestana(Vista.EDITOR, "Editor", Icons.Filled.Edit, Icons.Outlined.Edit)
+        Pestana(Vista.DIBUJO, "Dibujo", Icons.Filled.Palette, Icons.Outlined.Palette)
         Pestana(Vista.GALERIA, "Galería", Icons.Filled.GridView, Icons.Outlined.GridView)
         Pestana(Vista.FAVORITOS, "Favoritos", Icons.Filled.Star, Icons.Outlined.StarBorder)
     }

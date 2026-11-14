@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -45,10 +46,18 @@ import androidx.compose.foundation.clickable
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import android.graphics.PathMeasure
+import com.espirolateros.app.geometria.CENTESIMAS_FINAL
+import com.espirolateros.app.geometria.CENTESIMAS_POR_FOTOGRAMA
+import com.espirolateros.app.geometria.CodificadorGif
 import com.espirolateros.app.geometria.Config
 import com.espirolateros.app.geometria.Figura
 import com.espirolateros.app.geometria.FondoPng
+import com.espirolateros.app.geometria.LADO_MAYOR_GIF
+import com.espirolateros.app.geometria.MARGEN_GIF
+import com.espirolateros.app.geometria.MapeadorPaleta
 import com.espirolateros.app.geometria.TRAZO_PNG_POR_GROSOR
+import com.espirolateros.app.geometria.paletaGif
 import com.espirolateros.app.geometria.ajustarColoresAlFondo
 import com.espirolateros.app.geometria.colocar
 import com.espirolateros.app.geometria.construirTrazado
@@ -57,16 +66,108 @@ import com.espirolateros.app.geometria.lienzoPng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.OutputStream
+import kotlin.math.ceil
+import kotlin.math.max
 
-// === EXPORTACIÓN A PNG ===
+// === EXPORTACIÓN A PNG Y GIF ANIMADO ===
 // Compartir (hoja del sistema) o guardar en la galería, con el fondo que se
-// elige cada vez. Sin cuadrícula y a tamaño fijo (ver geometria/ImagenPng.kt).
+// elige cada vez. Sin cuadrícula y a tamaño fijo (ver geometria/ImagenPng.kt
+// y geometria/Gif.kt).
 
 enum class DestinoPng { COMPARTIR, GALERIA }
 
-/** Figura -> Bitmap, centrada, sin cuadrícula. Se puede llamar fuera del hilo principal. */
-fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng): Bitmap {
+enum class FormatoExportacion(val extension: String, val mime: String) {
+    PNG("png", "image/png"),
+
+    /** Animación del trazado; sin fondo transparente (en GIF los bordes quedarían dentados). */
+    GIF("gif", "image/gif"),
+}
+
+/**
+ * Figura -> GIF animado del trazado: mismo orden de contornos y misma
+ * velocidad que la animación del lienzo («Sin animación» cuenta como Normal),
+ * a 20 fotogramas por segundo, con la figura terminada quieta al final.
+ * Tarda unos segundos: llamar fuera del hilo principal.
+ */
+fun renderizarGif(figura: Figura, config: Config, fondo: FondoPng, velocidad: VelocidadTrazado): ByteArray {
+    val lienzo = lienzoPng(limites(figura.segmentos), LADO_MAYOR_GIF, MARGEN_GIF)
+    val segmentos = colocar(figura.segmentos, lienzo.factor, lienzo.ancho / 2.0, lienzo.alto / 2.0)
+    val contornos = construirContornos(
+        ajustarColoresAlFondo(construirTrazado(segmentos, config.curvas, config.radioEsquina, config.color), fondo)
+    )
+    val total = contornos.fold(0f) { suma, c -> suma + c.longitud }
+
+    // Misma duración que en el lienzo: el «lápiz» avanza a velocidad constante.
+    val v = if (velocidad == VelocidadTrazado.NINGUNA) VelocidadTrazado.NORMAL else velocidad
+    val duracionMs = (total / lienzo.factor / v.unidadesPorSegundo * 1000).toInt().coerceIn(v.minMs, v.maxMs)
+    val pasos = ceil(duracionMs / (CENTESIMAS_POR_FOTOGRAMA * 10.0)).toInt().coerceAtLeast(1)
+
+    val colorFondo = if (fondo == FondoPng.NEGRO) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    val paleta = paletaGif(colorFondo, contornos.map { it.color.toArgb() })
+    val mapeador = MapeadorPaleta(paleta)
+
+    val bitmap = createBitmap(lienzo.ancho, lienzo.alto)
+    val canvas = Canvas(bitmap)
+    val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        // Mismo grosor relativo que en un móvil de ~410 dp de ancho.
+        strokeWidth = max(1.5f, config.grosor * LADO_MAYOR_GIF / 410f)
+        strokeCap = if (config.curvas) Paint.Cap.ROUND else Paint.Cap.BUTT
+        strokeJoin = if (config.curvas) Paint.Join.ROUND else Paint.Join.MITER
+    }
+    val rutas = contornos.map { it.ruta.asAndroidPath() }
+    val medidor = PathMeasure()
+    val parcial = android.graphics.Path()
+    val pixeles = IntArray(lienzo.ancho * lienzo.alto)
+    val indices = ByteArray(pixeles.size)
+
+    val salida = ByteArrayOutputStream()
+    val gif = CodificadorGif(salida, lienzo.ancho, lienzo.alto, paleta)
+    for (paso in 1..pasos) {
+        // Cada fotograma se pinta entero (no encima del anterior): así los
+        // bordes suavizados no se oscurecen al repasar el mismo punto.
+        canvas.drawColor(colorFondo)
+        val meta = total * paso / pasos
+        var recorrido = 0f
+        for (i in contornos.indices) {
+            val c = contornos[i]
+            pincel.color = c.color.toArgb()
+            if (recorrido + c.longitud <= meta) {
+                canvas.drawPath(rutas[i], pincel)
+            } else {
+                val resto = meta - recorrido
+                if (resto > 0f) {
+                    medidor.setPath(rutas[i], false)
+                    parcial.reset()
+                    medidor.getSegment(0f, resto, parcial, true)
+                    canvas.drawPath(parcial, pincel)
+                }
+                break
+            }
+            recorrido += c.longitud
+        }
+        bitmap.getPixels(pixeles, 0, lienzo.ancho, 0, 0, lienzo.ancho, lienzo.alto)
+        // Casi todo es fondo: atajo antes de buscar en la paleta.
+        for (p in pixeles.indices) {
+            val color = pixeles[p]
+            indices[p] = if (color == colorFondo) 0 else mapeador.indice(color).toByte()
+        }
+        gif.agregarFotograma(indices, if (paso == pasos) CENTESIMAS_FINAL else CENTESIMAS_POR_FOTOGRAMA)
+    }
+    gif.terminar()
+    bitmap.recycle()
+    return salida.toByteArray()
+}
+
+/**
+ * Figura -> Bitmap, centrada, sin cuadrícula. Se puede llamar fuera del hilo
+ * principal. [relleno]: la capa de color de un dibujo de la pestaña Dibujo,
+ * que se escala debajo de las líneas (tiene la misma proporción y margen).
+ */
+fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng, relleno: Bitmap? = null): Bitmap {
     val lienzo = lienzoPng(limites(figura.segmentos))
     val segmentos = colocar(figura.segmentos, lienzo.factor, lienzo.ancho / 2.0, lienzo.alto / 2.0)
     val subtrazados = ajustarColoresAlFondo(
@@ -80,6 +181,9 @@ fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng): Bitmap {
         FondoPng.BLANCO -> canvas.drawColor(android.graphics.Color.WHITE)
         FondoPng.NEGRO -> canvas.drawColor(android.graphics.Color.BLACK)
         FondoPng.TRANSPARENTE -> Unit
+    }
+    if (relleno != null) {
+        canvas.drawBitmap(relleno, null, Rect(0, 0, lienzo.ancho, lienzo.alto), Paint(Paint.FILTER_BITMAP_FLAG))
     }
     // Mismas puntas y uniones que en el lienzo.
     val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -95,24 +199,25 @@ fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng): Bitmap {
     return bitmap
 }
 
-// Se reescribe siempre el mismo archivo de la caché: solo hace falta mientras
-// la otra app lo lee, y así no se acumulan imágenes.
-private fun escribirParaCompartir(contexto: Context, bitmap: Bitmap): Uri {
+// Se reescribe siempre el mismo archivo de la caché (uno por formato): solo
+// hace falta mientras la otra app lo lee, y así no se acumulan imágenes.
+private fun escribirParaCompartir(contexto: Context, formato: FormatoExportacion, escribir: (OutputStream) -> Unit): Uri {
     val carpeta = File(contexto.cacheDir, "imagenes").apply { mkdirs() }
-    val archivo = File(carpeta, "espirolatero.png")
-    archivo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val archivo = File(carpeta, "espirolatero.${formato.extension}")
+    archivo.outputStream().use(escribir)
     return FileProvider.getUriForFile(contexto, "${contexto.packageName}.archivos", archivo)
 }
 
-private fun abrirHojaCompartir(contexto: Context, uri: Uri) {
+private fun abrirHojaCompartir(contexto: Context, uri: Uri, formato: FormatoExportacion) {
     val envio = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
+        type = formato.mime
         putExtra(Intent.EXTRA_STREAM, uri)
         // ClipData: algunas apps solo muestran la vista previa si va aquí.
         clipData = ClipData.newRawUri(null, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    contexto.startActivity(Intent.createChooser(envio, "Compartir imagen"))
+    val titulo = if (formato == FormatoExportacion.GIF) "Compartir animación" else "Compartir imagen"
+    contexto.startActivity(Intent.createChooser(envio, titulo))
 }
 
 private const val CARPETA_GALERIA = "Espirolateros"
@@ -124,13 +229,13 @@ private fun necesitaPermisoGaleria(contexto: Context): Boolean =
 
 /** Guarda en Imágenes/Espirolateros. Devuelve false si algo falla (y no deja un archivo a medias). */
 @Suppress("DEPRECATION") // DATA y getExternalStoragePublicDirectory: solo en Android 8 y 9.
-private fun guardarEnGaleria(contexto: Context, bitmap: Bitmap): Boolean {
+private fun guardarEnGaleria(contexto: Context, formato: FormatoExportacion, escribir: (OutputStream) -> Unit): Boolean {
     val resolver = contexto.contentResolver
-    val nombre = "espirolatero_${System.currentTimeMillis()}.png"
+    val nombre = "espirolatero_${System.currentTimeMillis()}.${formato.extension}"
     val moderno = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     val valores = ContentValues().apply {
         put(MediaStore.Images.Media.DISPLAY_NAME, nombre)
-        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        put(MediaStore.Images.Media.MIME_TYPE, formato.mime)
         if (moderno) {
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$CARPETA_GALERIA")
             // Oculta hasta que esté escrita del todos.
@@ -146,7 +251,7 @@ private fun guardarEnGaleria(contexto: Context, bitmap: Bitmap): Boolean {
     val uri = resolver.insert(coleccion, valores) ?: return false
     return try {
         val salida = resolver.openOutputStream(uri) ?: error("Sin flujo de salida")
-        salida.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        salida.use(escribir)
         if (moderno) {
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
         }
@@ -157,11 +262,24 @@ private fun guardarEnGaleria(contexto: Context, bitmap: Bitmap): Boolean {
     }
 }
 
-private class PeticionPng(val figura: Figura, val config: Config, val destino: DestinoPng)
+internal class PeticionPng(
+    val figura: Figura,
+    val config: Config,
+    val destino: DestinoPng,
+    val formato: FormatoExportacion,
+    /** Capa de color de un dibujo (pestaña Dibujo); null para una figura normal. */
+    val relleno: Bitmap? = null,
+)
 
 /** Lo que devuelve [rememberExportadorPng]: pide el fondo y exporta. */
-class ExportadorPng internal constructor(private val pedir: (Figura, Config, DestinoPng) -> Unit) {
-    fun exportar(figura: Figura, config: Config, destino: DestinoPng) = pedir(figura, config, destino)
+class ExportadorPng internal constructor(private val pedir: (PeticionPng) -> Unit) {
+    fun exportar(
+        figura: Figura,
+        config: Config,
+        destino: DestinoPng,
+        formato: FormatoExportacion = FormatoExportacion.PNG,
+        relleno: Bitmap? = null,
+    ) = pedir(PeticionPng(figura, config, destino, formato, relleno))
 }
 
 /**
@@ -177,24 +295,40 @@ fun rememberExportadorPng(vm: EspiroViewModel): ExportadorPng {
     var esperandoPermiso by remember { mutableStateOf<Pair<PeticionPng, FondoPng>?>(null) }
 
     fun ejecutar(p: PeticionPng, fondo: FondoPng) {
+        val gif = p.formato == FormatoExportacion.GIF
+        // El GIF tarda unos segundos en generarse: que se sepa que está en marcha.
+        if (gif) vm.mostrarMensaje("Creando la animación…", TipoMensaje.AVISO)
+        val velocidad = vm.velocidad
         alcance.launch {
             val correcto = runCatching {
-                val bitmap = withContext(Dispatchers.Default) { renderizarPng(p.figura, p.config, fondo) }
+                // Lo que se escribe en el archivo, sea PNG o GIF.
+                val escribir: (OutputStream) -> Unit = withContext(Dispatchers.Default) {
+                    if (gif) {
+                        val bytes = renderizarGif(p.figura, p.config, fondo, velocidad)
+                        val escritor: (OutputStream) -> Unit = { it.write(bytes) }
+                        escritor
+                    } else {
+                        val bitmap = renderizarPng(p.figura, p.config, fondo, p.relleno)
+                        val escritor: (OutputStream) -> Unit = { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        escritor
+                    }
+                }
                 when (p.destino) {
                     DestinoPng.COMPARTIR -> {
-                        val uri = withContext(Dispatchers.IO) { escribirParaCompartir(contexto, bitmap) }
-                        abrirHojaCompartir(contexto, uri)
+                        val uri = withContext(Dispatchers.IO) { escribirParaCompartir(contexto, p.formato, escribir) }
+                        abrirHojaCompartir(contexto, uri, p.formato)
                         true
                     }
-                    DestinoPng.GALERIA -> withContext(Dispatchers.IO) { guardarEnGaleria(contexto, bitmap) }
+                    DestinoPng.GALERIA -> withContext(Dispatchers.IO) { guardarEnGaleria(contexto, p.formato, escribir) }
                 }
             }.getOrDefault(false)
+            val que = if (gif) "la animación" else "la imagen"
             when {
                 p.destino == DestinoPng.GALERIA && correcto ->
-                    vm.mostrarMensaje("Imagen guardada en Imágenes/$CARPETA_GALERIA.", TipoMensaje.EXITO)
+                    vm.mostrarMensaje("${if (gif) "Animación guardada" else "Imagen guardada"} en Imágenes/$CARPETA_GALERIA.", TipoMensaje.EXITO)
                 p.destino == DestinoPng.GALERIA ->
-                    vm.mostrarMensaje("No se pudo guardar la imagen.", TipoMensaje.ERROR)
-                !correcto -> vm.mostrarMensaje("No se pudo compartir la imagen.", TipoMensaje.ERROR)
+                    vm.mostrarMensaje("No se pudo guardar $que.", TipoMensaje.ERROR)
+                !correcto -> vm.mostrarMensaje("No se pudo compartir $que.", TipoMensaje.ERROR)
             }
         }
     }
@@ -210,6 +344,7 @@ fun rememberExportadorPng(vm: EspiroViewModel): ExportadorPng {
 
     pendiente?.let { p ->
         DialogoFondoPng(
+            formato = p.formato,
             alCancelar = { pendiente = null },
             alElegir = { fondo ->
                 pendiente = null
@@ -223,17 +358,19 @@ fun rememberExportadorPng(vm: EspiroViewModel): ExportadorPng {
         )
     }
 
-    return remember { ExportadorPng { figura, config, destino -> pendiente = PeticionPng(figura, config, destino) } }
+    return remember { ExportadorPng { peticion -> pendiente = peticion } }
 }
 
 @Composable
-private fun DialogoFondoPng(alCancelar: () -> Unit, alElegir: (FondoPng) -> Unit) {
+private fun DialogoFondoPng(formato: FormatoExportacion, alCancelar: () -> Unit, alElegir: (FondoPng) -> Unit) {
+    // El GIF no ofrece transparente: su transparencia es de todo o nada.
+    val opciones = if (formato == FormatoExportacion.GIF) FondoPng.entries - FondoPng.TRANSPARENTE else FondoPng.entries
     AlertDialog(
         onDismissRequest = alCancelar,
-        title = { Text("Fondo de la imagen") },
+        title = { Text(if (formato == FormatoExportacion.GIF) "Fondo de la animación" else "Fondo de la imagen") },
         text = {
             Column {
-                for (fondo in FondoPng.entries) {
+                for (fondo in opciones) {
                     ListItem(
                         headlineContent = { Text(fondo.etiqueta) },
                         leadingContent = { MuestraFondo(fondo) },

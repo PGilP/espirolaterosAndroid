@@ -21,7 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Gif
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarBorder
@@ -261,6 +263,12 @@ private fun accionesImagen(exportador: ExportadorPng, elemento: ElementoGaleria)
     },
     AccionTarjeta("Guardar en la galería", Icons.Outlined.PhotoLibrary) {
         exportador.exportar(elemento.figura, elemento.config, DestinoPng.GALERIA)
+    },
+    AccionTarjeta("Compartir animación (GIF)", Icons.Outlined.Gif) {
+        exportador.exportar(elemento.figura, elemento.config, DestinoPng.COMPARTIR, FormatoExportacion.GIF)
+    },
+    AccionTarjeta("Guardar animación (GIF)", Icons.Outlined.VideoLibrary) {
+        exportador.exportar(elemento.figura, elemento.config, DestinoPng.GALERIA, FormatoExportacion.GIF)
     },
 )
 

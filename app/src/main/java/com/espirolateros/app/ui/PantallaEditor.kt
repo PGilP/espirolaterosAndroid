@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Gif
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.GridOff
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -125,10 +127,10 @@ fun PantallaEditor(vm: EspiroViewModel) {
         }
     }
     val exportadorPng = rememberExportadorPng(vm)
-    val exportarPng = { destino: DestinoPng ->
+    val exportarPng = { destino: DestinoPng, formato: FormatoExportacion ->
         val f = vm.figura
         val c = vm.config
-        if (f != null && c != null && vm.hayFigura()) exportadorPng.exportar(f, c, destino)
+        if (f != null && c != null && vm.hayFigura()) exportadorPng.exportar(f, c, destino, formato)
     }
 
     val solo = vm.soloDibujo
@@ -261,7 +263,7 @@ private fun ResumenPatron(vm: EspiroViewModel, alTocar: () -> Unit, modifier: Mo
 private fun BarraHerramientas(
     vm: EspiroViewModel,
     alExportarSvg: () -> Unit,
-    alExportarPng: (DestinoPng) -> Unit,
+    alExportarPng: (DestinoPng, FormatoExportacion) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hayFigura = vm.hayFigura()
@@ -287,9 +289,13 @@ private fun BarraHerramientas(
     }
 }
 
-// Botón de exportar: abre un menú con la imagen (PNG) y el SVG.
+// Botón de exportar: abre un menú con la imagen (PNG), la animación (GIF) y el SVG.
 @Composable
-private fun MenuExportar(habilitado: Boolean, alExportarSvg: () -> Unit, alExportarPng: (DestinoPng) -> Unit) {
+private fun MenuExportar(
+    habilitado: Boolean,
+    alExportarSvg: () -> Unit,
+    alExportarPng: (DestinoPng, FormatoExportacion) -> Unit,
+) {
     var abierto by remember { mutableStateOf(false) }
     Box {
         BotonHerramienta(Icons.Outlined.FileDownload, "Exportar", onClick = { abierto = true }, habilitado = habilitado)
@@ -297,13 +303,25 @@ private fun MenuExportar(habilitado: Boolean, alExportarSvg: () -> Unit, alExpor
             DropdownMenuItem(
                 text = { Text("Compartir imagen") },
                 leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
-                onClick = { abierto = false; alExportarPng(DestinoPng.COMPARTIR) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.COMPARTIR, FormatoExportacion.PNG) },
             )
             DropdownMenuItem(
                 text = { Text("Guardar en la galería") },
                 leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
-                onClick = { abierto = false; alExportarPng(DestinoPng.GALERIA) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.GALERIA, FormatoExportacion.PNG) },
             )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Compartir animación (GIF)") },
+                leadingIcon = { Icon(Icons.Outlined.Gif, contentDescription = null) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.COMPARTIR, FormatoExportacion.GIF) },
+            )
+            DropdownMenuItem(
+                text = { Text("Guardar animación (GIF)") },
+                leadingIcon = { Icon(Icons.Outlined.VideoLibrary, contentDescription = null) },
+                onClick = { abierto = false; alExportarPng(DestinoPng.GALERIA, FormatoExportacion.GIF) },
+            )
+            HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("Guardar SVG") },
                 leadingIcon = { Icon(Icons.Outlined.Code, contentDescription = null) },
@@ -577,7 +595,7 @@ private fun FilaGrupo(vm: EspiroViewModel, grupo: GrupoEdicion) {
 // Android no trae un selector de color como el de los navegadores: aquí se
 // elige con las muestras rápidas o escribiendo el código hexadecimal.
 @Composable
-private fun SelectorColor(color: String, alElegir: (String) -> Unit) {
+internal fun SelectorColor(color: String, alElegir: (String) -> Unit) {
     // Texto propio mientras se escribe; se vuelve a sincronizar cuando el
     // color cambia desde fuera (una muestra, el cambio de tema).
     var texto by remember(color) { mutableStateOf(color.uppercase()) }
@@ -618,7 +636,7 @@ private fun SelectorColor(color: String, alElegir: (String) -> Unit) {
 
 // Muestra de color redonda; la elegida lleva un anillo del color primario.
 @Composable
-private fun Muestra(
+internal fun Muestra(
     color: String,
     nombre: String,
     seleccionada: Boolean,
