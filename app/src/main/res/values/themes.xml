@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Solo cubre el arranque: el tema real (claro/oscuro) lo pinta Compose. -->
+    <style name="Theme.Espirolateros" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="ic_launcher_background">#4F46E5</color>
+</resources>
