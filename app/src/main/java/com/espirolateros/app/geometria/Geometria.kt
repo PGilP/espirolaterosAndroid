@@ -8,6 +8,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -40,7 +41,8 @@ data class Linea(override val de: Punto, override val a: Punto, override val col
 
 data class Curva(override val de: Punto, val control: Punto, override val a: Punto, override val color: String) : Comando
 
-private fun redondear(v: Double): Double = (v * PRECISION).roundToInt() / PRECISION
+// roundToLong, no roundToInt: v·1e9 no cabe en un Int en cuanto |v| > 2,1.
+private fun redondear(v: Double): Double = (v * PRECISION).roundToLong() / PRECISION
 
 private fun normalizarAngulo(grados: Double): Double = ((grados % 360) + 360) % 360
 
@@ -98,18 +100,19 @@ enum class Red(val angulosPermitidos: List<Double>) {
 // identifica por su extremo "menor" y su dirección, empaquetados en un Long.
 // Mucho más barato que una clave de texto, y «Aleatorio» llega a generar
 // cientos de figuras de miles de segmentos seguidas.
-private fun claveSegmento(x1: Double, y1: Double, x2: Double, y2: Double): Int {
-    var ax = x1.roundToInt()
-    var ay = y1.roundToInt()
-    var bx = x2.roundToInt()
-    var by = y2.roundToInt()
+// Tiene que ser Long: el empaquetado usa 64 bits (shl 33 en un Int no funciona).
+private fun claveSegmento(x1: Double, y1: Double, x2: Double, y2: Double): Long {
+    var ax = x1.roundToLong()
+    var ay = y1.roundToLong()
+    var bx = x2.roundToLong()
+    var by = y2.roundToLong()
     if (ax > bx || (ax == bx && ay > by)) {
         ax = bx.also { bx = ax }
         ay = by.also { by = ay }
     }
     // Tras ordenar: dx en {0, 1} y dy en {-1, 0, 1} -> 6 direcciones (3 bits).
     val direccion = (bx - ax) * 3 + (by - ay + 1)
-    return ((ax and 0x3FFFFFFF) shl 33) or ((ay and 0x3FFFFFFF) shl 3) or direccion
+    return ((ax and 0x3FFFFFFFL) shl 33) or ((ay and 0x3FFFFFFFL) shl 3) or direccion
 }
 
 // x, y: coordenadas de la red (enteras); los segmentos se emiten en cartesianas.
@@ -125,7 +128,7 @@ private class Tortuga(val red: Red, var x: Double = 0.0, var y: Double = 0.0, va
         repeat(longitud) {
             val x2 = redondear(x + d.x)
             val y2 = redondear(y + d.y)
-            if (vistos.add(claveSegmento(x, y, x2, y2).toLong())) {
+            if (vistos.add(claveSegmento(x, y, x2, y2))) {
                 val p1 = red.aCartesiano(x, y)
                 val p2 = red.aCartesiano(x2, y2)
                 segmentos.add(Segmento(p1.x, p1.y, p2.x, p2.y, color))
@@ -388,8 +391,8 @@ private class Grafo(val nodos: LinkedHashMap<String, MutableList<Int>>, val aris
 
 private fun construirGrafo(segmentos: List<Segmento>): Grafo {
     // Redondeo a 6 decimales, como el toFixed(6) de la web; al pasar por un
-    // entero, -0 y 0 dan la misma clave.
-    fun clave(p: Punto) = "${(p.x * 1e6).roundToInt()},${(p.y * 1e6).roundToInt()}"
+    // entero, -0 y 0 dan la misma clave. Long: en píxeles, x·1e6 no cabe en un Int.
+    fun clave(p: Punto) = "${(p.x * 1e6).roundToLong()},${(p.y * 1e6).roundToLong()}"
 
     val nodos = LinkedHashMap<String, MutableList<Int>>()
     val aristas = segmentos.mapIndexed { i, s ->
