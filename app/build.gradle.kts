@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+// Clave de firma de la versión release: ruta y contraseñas en keystore.properties
+// (raíz del proyecto, fuera de git). Si no existe, la release sale sin firmar.
+val propiedadesFirma = Properties().apply {
+    val archivo = rootProject.file("keystore.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val hayFirmaRelease = !propiedadesFirma.isEmpty
 
 android {
     namespace = "com.espirolateros.app"
@@ -17,9 +27,31 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (hayFirmaRelease) {
+            create("release") {
+                storeFile = file(propiedadesFirma.getProperty("storeFile"))
+                storePassword = propiedadesFirma.getProperty("storePassword")
+                keyAlias = propiedadesFirma.getProperty("keyAlias")
+                keyPassword = propiedadesFirma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            // Otra app distinta en el móvil: debug y release conviven sin
+            // chocar por la firma. El nombre «Espirolateros Debug» está en
+            // src/debug/res/values/strings.xml.
+            applicationIdSuffix = ".debug"
+        }
         release {
-            isMinifyEnabled = false
+            // R8: quita y optimiza código y recursos sin usar; la app arranca
+            // más rápido y pesa menos.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (hayFirmaRelease) signingConfig = signingConfigs.getByName("release")
         }
     }
 

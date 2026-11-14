@@ -11,3 +11,6 @@ captures/
 *.aab
 *.jks
 *.keystore
+
+# Datos de la clave de firma (contraseñas): nunca al repositorio.
+keystore.properties

@@ -17,6 +17,8 @@ Se trabaja en Windows. Usa Git Bash (la herramienta Bash) con rutas POSIX.
 ```bash
 ./gradlew test             # tests unitarios (JUnit 4, solo geometría)
 ./gradlew assembleDebug    # APK en app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease  # APK firmado y con R8 en app/build/outputs/apk/release/app-release.apk
+./gradlew lintDebug        # informe en app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
 ./gradlew test assembleDebug -q 2>&1 | tail -20
 # Resumen de resultados:
 grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' app/build/test-results/testDebugUnitTest/*.xml
@@ -24,6 +26,21 @@ grep -ho 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*"' app/build/test-resu
 
 - JDK 21 (lo descarga el toolchain de Foojay), AGP 9.5.1 con Kotlin integrado (no hay plugin `kotlin.android`), Compose BOM 2026.09.00, `compileSdk 37`, `targetSdk 35`, `minSdk 26`.
 - Caché de configuración activada (`gradle.properties`).
+- Si al mover o renombrar recursos falla `processDebugResources` con «resource … not found», es la caché incremental: `./gradlew clean`.
+
+### Versiones debug y release
+
+| Versión | Paquete                       | Nombre en el móvil  | Firma                | R8  |
+| ------- | ----------------------------- | ------------------- | -------------------- | --- |
+| debug   | `com.espirolateros.app.debug` | Espirolateros Debug | Clave de depuración  | No  |
+| release | `com.espirolateros.app`       | Espirolateros       | Clave propia (abajo) | Sí  |
+
+- Son **dos apps distintas** en el dispositivo (`applicationIdSuffix = ".debug"`); el nombre de la debug está en `app/src/debug/res/values/strings.xml`. Se pueden tener las dos instaladas.
+- **Firma release:** `app/build.gradle.kts` lee `keystore.properties` (raíz del proyecto, **ignorado por git**) con `storeFile`, `storePassword`, `keyAlias` y `keyPassword`. El `.jks` está fuera del repositorio; su ruta está en `storeFile`. Si `keystore.properties` no existe, la release se compila **sin firmar** en vez de fallar.
+- **Nunca** muestres, copies ni subas las contraseñas de `keystore.properties`. Para usarlas en un comando, pásalas por variable de entorno (`-storepass:env`), no en la línea de comandos.
+- **R8:** `isMinifyEnabled` e `isShrinkResources` en release, reglas propias en `app/proguard-rules.pro` (de momento vacío: las librerías traen las suyas). Tras cambios que toquen Supabase o la serialización, prueba la **release**: es donde R8 puede romper cosas que en debug funcionan.
+- Arranque en frío medido en el emulador: debug ≈ 2,1 s, release ≈ 0,64 s. Para medir: `adb shell am force-stop <paquete>` y `adb shell am start -W -n <paquete>/com.espirolateros.app.MainActivity` (mira `TotalTime`; descarta la primera vuelta).
+- Una app instalada con una firma no se puede actualizar con otra: para cambiar de firma hay que desinstalar antes (se pierden las preferencias y la sesión, no los favoritos).
 
 ### Dispositivos (adb y emulador)
 
@@ -34,14 +51,15 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
 "$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_37.0 -no-snapshot-save -no-audio -no-boot-anim   # en segundo plano
 "$ADB" wait-for-device   # y después esperar a que `"$ADB" shell getprop sys.boot_completed` valga 1
 "$ADB" install -r app/build/outputs/apk/debug/app-debug.apk
-"$ADB" shell am start -n com.espirolateros.app/.MainActivity
+"$ADB" shell am start -n com.espirolateros.app.debug/com.espirolateros.app.MainActivity   # debug
+"$ADB" shell am start -n com.espirolateros.app/.MainActivity                             # release
 "$ADB" exec-out screencap -p > captura.png
 "$ADB" exec-out uiautomator dump /dev/tty | tr '>' '\n' | grep -oE '(text|content-desc)="[^"]+"[^/]*bounds="[^"]+"'
 "$ADB" -s emulator-5554 emu kill
 ```
 
 - AVD disponible: `Medium_Phone_API_37.0` (1080×2400).
-- El usuario tiene un móvil físico que conecta por USB. Si hay varios dispositivos, usa `-s <serie>` (lista con `adb devices -l`).
+- El usuario tiene un móvil físico que conecta por USB. Si hay varios dispositivos, usa `-s <serie>` (lista con `adb devices -l`). En su móvil tiene instalada la **release**.
 - `sleep` en primer plano está bloqueado. Para esperas cortas usa `ping -n N 127.0.0.1 >/dev/null`.
 - Git Bash convierte las rutas `/sdcard/...` en rutas de Windows: antepón `export MSYS_NO_PATHCONV=1;` a `adb shell ls` o `adb pull`, y da el destino local con `cygpath -w`.
 - Las capturas de pantalla se leen escaladas a 900×2000: multiplica las coordenadas por 1,2 para `input tap`. Es más fiable sacar las coordenadas de `uiautomator dump`.
@@ -120,7 +138,9 @@ Preferencias (`SharedPreferences "espirolateros"`): solo `modo_tema` y `velocida
 ## Convenciones y preferencias del usuario
 
 - Responde en español.
+- **Tests antes de fusionar:** pasa `./gradlew lintDebug test assembleDebug` antes de cualquier merge. Ojo con las correcciones automáticas de Android Studio `Math.round` → `roundToInt()`: en `Geometria.kt` los valores no caben en un `Int` (hay que usar `roundToLong()`), y ya rompieron la geometría una vez.
 - **Commits y push:** normalmente los hace el usuario. No hagas commit ni push si no te lo pide. Para prototipos o cambios grandes, trabaja en una rama (por ejemplo `prototipo/...`). Cuando pida un merge, lo habitual es un avance directo (fast-forward) a `main`, y después borrar la rama en local y en `origin`.
+- Las tablas Markdown van con las columnas alineadas (Android Studio marca las que no lo están; al centrar, el espacio impar va a la derecha).
 - Antes de un cambio grande, el usuario prefiere que le preguntes (le gusta que lo «interrogues») y validar un plan.
 - Verifica en el emulador cuando toques la interfaz, y cierra el emulador al terminar si te lo pide.
 - Mantén el `README.md` al día cuando cambien las funcionalidades. Las capturas están en `docs/capturas/`.

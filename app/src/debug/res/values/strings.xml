@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nombre de la versión de depuración, para distinguirla de la release en el móvil. -->
+    <string name="app_name">Espirolateros Debug</string>
+</resources>
