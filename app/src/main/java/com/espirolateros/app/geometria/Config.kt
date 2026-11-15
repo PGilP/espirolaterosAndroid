@@ -109,3 +109,32 @@ fun configsIguales(a: Config, b: Config): Boolean {
     return !(a.complejo != b.complejo || a.red != b.red) && if (a.complejo) gruposIguales(a.grupos, b.grupos)
     else a.patron == b.patron && a.angulos == b.angulos
 }
+
+/** «45, 90 o 135» / «60 o 120». */
+fun textoAngulos(red: Red): String {
+    val textos = red.angulosPermitidos.map { numeroTexto(it) }
+    return if (textos.size == 1) textos[0] else textos.dropLast(1).joinToString(", ") + " o " + textos.last()
+}
+
+/**
+ * Por qué no se puede pintar [c] (mensaje para el usuario), o null si es
+ * válida. La usan el editor y la pestaña Comparar.
+ */
+fun validarConfig(c: Config): String? {
+    if (c.complejo) {
+        if (c.grupos.isEmpty()) {
+            val ejemplo = numeroTexto(c.red.angulosPermitidos.first())
+            return "Añade al menos un grupo con longitudes válidas (p. ej. 1,2 a $ejemplo°)."
+        }
+        return null
+    }
+    if (c.patron.isEmpty() || c.angulosEntrada.isEmpty()) {
+        return "Escribe un patrón (p. ej. 1,1,2) y al menos un ángulo."
+    }
+    val invalidos = angulosInvalidos(c.angulosEntrada, c.red)
+    if (invalidos.isNotEmpty()) {
+        val lista = invalidos.joinToString(", ") { numeroTexto(it) }
+        return "Los ángulos deben ser ${textoAngulos(c.red)} (no válido: $lista)."
+    }
+    return null
+}

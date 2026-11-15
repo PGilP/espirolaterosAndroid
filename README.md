@@ -12,7 +12,7 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 
 ## Funcionalidades
 
-- **Patrón simple**: una lista de longitudes de tramo (p. ej. `1,1,2`) y uno o varios ángulos (45°, 90° o 135°). Con varios ángulos, cada repetición del patrón usa el siguiente de forma cíclica.
+- **Patrón simple**: una lista de longitudes de tramo (p. ej. `1,1,2`) y uno o varios ángulos (45°, 90°, 135°, 225°, 270° o 315°). Con varios ángulos, cada repetición del patrón usa el siguiente de forma cíclica.
 - **Patrón complejo**: varios grupos de tramos, cada uno con su propio ángulo y su propio color (p. ej. `1,2 a 90° #e63946 y 3 a 45° #457b9d`).
 - **Aleatorio**: genera figuras aleatorias que cierran.
 - **Trazado animado** con velocidad configurable (lenta, normal, rápida o sin animación).
@@ -25,6 +25,12 @@ Es el port nativo (Kotlin + Jetpack Compose) de la versión web de Espirolateros
 - **Compartir y exportar**: el botón de descarga abre un menú para **compartir la imagen** (PNG) con otras apps, **guardarla en la galería** (Imágenes/Espirolateros) o **guardar un SVG**. El PNG mide 2048 px en su lado mayor, va sin cuadrícula y se elige el fondo cada vez: transparente, blanco o negro (sobre blanco, las líneas blancas salen negras, y al revés). También desde el menú de las tarjetas de la Galería y de Favoritos.
 - **Animación en GIF**: desde el mismo menú (y las tarjetas) se puede **compartir o guardar el trazado animado** como GIF: 720 px, a la velocidad de dibujo elegida en la app, en bucle y con la figura terminada quieta 1,5 s al final. Fondo blanco o negro a elegir; suele ocupar unas decenas de KB.
 - **Pestaña Dibujo (mandalas)**: colorea por zonas la figura del editor. Toca una zona para rellenarla; con la **simetría** activada se colorean a la vez todas las zonas equivalentes (la app detecta si la figura se repite cada 90°, 120°, 60°…). Paleta con color personalizado, goma, deshacer y rehacer, borrar todo, zoom y desplazamiento. Los dibujos **se guardan solos en el móvil** y se recuperan desde «Mis dibujos», donde también se pueden compartir, guardar como PNG o borrar.
+- **Pestaña Comparar**: pon dos figuras, A y B, una junto a otra. Cada lado tiene un mini-editor (patrón y ángulos; la cuadrícula se deduce de los ángulos) y un botón para elegir la figura del editor, una de la galería o un favorito. También se envían con «Comparar como A/B» desde el menú de las tarjetas de Galería y Favoritos, o desde el menú de tres puntos del editor.
+  - **Apiladas**: cada figura en su lienzo, con su color, su zoom y su animación.
+  - **Superpuestas**: las dos en el mismo lienzo y a la misma escala, A en índigo y B en naranja. Se alinean **por el centro** (ajustado a un nodo de la cuadrícula) o **por el origen** (el punto de salida de la tortuga).
+  - **Diferencias**: una tabla plegable con tipo, cuadrícula, patrón y ángulos de cada una, resaltando lo que cambia.
+  - **Exportar**: un PNG con las dos figuras, apiladas o superpuestas según el modo, con el fondo a elegir.
+  - Lo que se compara no se guarda al cerrar la app.
 - **Tema claro, oscuro o el del sistema**.
 - **Pantalla de carga animada**: la espiral del logo se dibuja trazo a trazo (Android 12+; en versiones anteriores, quieta), con fondo claro u oscuro según el sistema.
 - **Cuadrícula triangular** *(prototipo, solo Android)*: con ángulos de 60° y 120°, en patrón simple y complejo. Ver [Cuadrícula triangular](#cuadrícula-triangular-prototipo).
@@ -69,7 +75,8 @@ app/src/main/java/com/espirolateros/app/
 │   ├── Svg.kt                   Exportación a SVG
 │   ├── ImagenPng.kt             Tamaño y colores del PNG (cálculos puros)
 │   ├── Gif.kt                   Codificador de GIF animado (paleta, LZW, fotogramas)
-│   └── Regiones.kt              Zonas cerradas de una imagen y simetría de giro (pestaña Dibujo)
+│   ├── Regiones.kt              Zonas cerradas de una imagen y simetría de giro (pestaña Dibujo)
+│   └── Comparacion.kt           Alineación de dos figuras superpuestas y tabla de diferencias (pestaña Comparar)
 ├── datos/
 │   ├── RepositorioFavoritos.kt  Autenticación y CRUD de favoritos en Supabase
 │   └── AlmacenDibujos.kt        Dibujos coloreados guardados en el móvil
@@ -79,14 +86,16 @@ app/src/main/java/com/espirolateros/app/
     ├── PantallaEditor.kt        Formulario del patrón y ajustes
     ├── PantallaDibujo.kt        Pestaña Dibujo: colorear, herramientas, paleta y «Mis dibujos»
     ├── DibujoViewModel.kt       Estado de la pestaña Dibujo (zonas, rellenos, deshacer, guardado)
+    ├── PantallaComparar.kt      Pestaña Comparar: lienzos de A y B, mini-editores, diferencias y selector de figuras
+    ├── Comparacion.kt           Estado de la pestaña Comparar (figuras A y B, modo, alineación)
     ├── PantallaGaleria.kt       Galería de la sesión y favoritos
-    ├── ExportarImagen.kt        Exportación a PNG y GIF: compartir, guardar en la galería y elegir el fondo
-    ├── Lienzo.kt                Dibujo animado, zoom y desplazamiento
+    ├── ExportarImagen.kt        Exportación a PNG y GIF (también el PNG de una comparación): compartir, guardar en la galería y elegir el fondo
+    ├── Lienzo.kt                Dibujo animado (una figura o varias superpuestas), zoom y desplazamiento
     ├── Componentes.kt           Componentes reutilizables
     └── Tema.kt                  Colores y tipografía
 ```
 
-El paquete `geometria` es un port directo de los módulos JavaScript de la web (`js/geometria.js`, `js/config.js`, `js/exportar.js`) y está cubierto por los tests de `app/src/test/.../GeometriaTest.kt`. La cuadrícula triangular, que no existe en la web, tiene sus propios tests en `GeometriaTriangularTest.kt`, y los cálculos del PNG, en `ImagenPngTest.kt`.
+El paquete `geometria` es un port directo de los módulos JavaScript de la web (`js/geometria.js`, `js/config.js`, `js/exportar.js`) y está cubierto por los tests de `app/src/test/.../GeometriaTest.kt`. La cuadrícula triangular, que no existe en la web, tiene sus propios tests en `GeometriaTriangularTest.kt`, los cálculos del PNG, en `ImagenPngTest.kt`, y la alineación y las diferencias de la pestaña Comparar, en `ComparacionTest.kt`.
 
 ## Cómo se genera una figura
 
@@ -99,12 +108,12 @@ La tortuga se mueve siempre por coordenadas enteras de una red (`enum Red` en `G
 
 ## Cuadrícula triangular (prototipo)
 
-Con la cuadrícula cuadrada solo valen 45°, 90° y 135°. Para ángulos de 60° o 120° hace falta otra red: la **triangular** (isométrica), donde la tortuga avanza en 6 direcciones separadas 60°.
+Con la cuadrícula cuadrada solo valen 45°, 90°, 135°, 225°, 270° y 315°. Para ángulos de 60° o 120° hace falta otra red: la **triangular** (isométrica), donde la tortuga avanza en 6 direcciones separadas 60°.
 
 - **Cómo activarla:** en Ajustes, con el interruptor «Cuadrícula triangular». Los ángulos permitidos pasan a ser **60° y 120°** y los que no valen se cambian solos. Al abrir la app siempre empieza en la cuadrada.
 - **Qué incluye:** patrón simple y complejo, Aleatorio, esquinas curvas, exportación a PNG y SVG, galería, favoritos y un fondo de triángulos. El resumen del patrón y las tarjetas de la galería muestran «△».
 - **Cuándo cierra una figura:** con `n` tramos, cada repetición gira la figura `n × (180° − ángulo)`. Si `n` no es múltiplo de 3, cierra siempre. Si lo es, solo cierra cuando una repetición no desplaza la tortuga (por ejemplo `1,1,1` a 60°). Con 90° pasa lo mismo con los múltiplos de 4.
-- **Favoritos:** se guardan en la misma tabla de Supabase, sin columnas nuevas. La red no se guarda: al leer un favorito se **deduce de sus ángulos** (`redDeAngulos` en `Config.kt`). Como los ángulos de las dos redes no coinciden (45/90/135 frente a 60/120), si todos son 60 o 120 la figura es triangular y, si no, cuadrada.
+- **Favoritos:** se guardan en la misma tabla de Supabase, sin columnas nuevas. La red no se guarda: al leer un favorito se **deduce de sus ángulos** (`redDeAngulos` en `Config.kt`). Como los ángulos de las dos redes no coinciden (45/90/135/225/270/315 frente a 60/120), si todos son 60 o 120 la figura es triangular y, si no, cuadrada.
 - **Versión web:** no admite la cuadrícula triangular. Los favoritos triangulares aparecerán también allí, pero no se dibujarán bien.
 
 Ejemplos para probar: `1` a 60° (triángulo), `1` a 120° (hexágono), `1,1,2` a 120°.

@@ -63,6 +63,7 @@ import com.espirolateros.app.geometria.Limites
 import com.espirolateros.app.geometria.Linea
 import com.espirolateros.app.geometria.PIXELES_POR_UNIDAD
 import com.espirolateros.app.geometria.Red
+import com.espirolateros.app.geometria.Segmento
 import com.espirolateros.app.geometria.colocar
 import com.espirolateros.app.geometria.construirTrazado
 import com.espirolateros.app.geometria.factorParaEncajar
@@ -164,15 +165,30 @@ internal fun construirContornos(subtrazados: List<List<Comando>>): List<Contorno
     return contornos
 }
 
-// Todo lo que hace falta para pintar una figura en un lienzo de un tamaño dado.
+/**
+ * Una figura del lienzo: sus segmentos en unidades (ya alineados si se
+ * superpone con otra) y el estilo con el que se pinta.
+ */
+class CapaLienzo(val segmentos: List<Segmento>, val config: Config)
+
+// Una capa ya colocada en píxeles.
+private class TrazadoCapa(
+    val config: Config,
+    val rutas: List<RutaColor>,
+    val contornos: List<Contorno>,
+    val longitud: Float,
+)
+
+// Todo lo que hace falta para pintar las capas en un lienzo de un tamaño dado.
 private class Trazado(
+    /** Rectángulo común de todas las capas, en unidades. */
     val limites: Limites,
     val factor: Double,
     val centroX: Double,
     val centroY: Double,
-    val rutas: List<RutaColor>,
-    val contornos: List<Contorno>,
-    val longitudTotal: Float,
+    val capas: List<TrazadoCapa>,
+    /** La capa más larga: las capas se trazan a la vez y marca la duración. */
+    val longitudMax: Float,
     /** Escala realmente pintada si hubo que encoger; null si la figura cabe. */
     val escalaEfectiva: Double?,
 )
@@ -195,33 +211,64 @@ fun Lienzo(
     alCambiarEscalaEfectiva: (Double?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val capas = remember(figura, config) {
+        if (figura == null || config == null) emptyList() else listOf(CapaLienzo(figura.segmentos, config))
+    }
+    LienzoCapas(
+        capas, config?.red, escalaDeseada, pintadoId, animar, velocidad, mostrarCuadricula,
+        alTerminar, alCambiarEscalaEfectiva, modifier,
+    )
+}
+
+/**
+ * Como [Lienzo], pero con varias figuras en el mismo marco (pestaña Comparar,
+ * superpuestas): comparten escala y se trazan a la vez. [red]: la de la
+ * cuadrícula de fondo; null si las capas no comparten red (sin cuadrícula).
+ */
+@Composable
+fun LienzoCapas(
+    capas: List<CapaLienzo>,
+    red: Red?,
+    escalaDeseada: Double,
+    pintadoId: Int,
+    animar: Boolean,
+    velocidad: VelocidadTrazado,
+    mostrarCuadricula: Boolean,
+    alTerminar: () -> Unit,
+    alCambiarEscalaEfectiva: (Double?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // Casi transparente: guía la vista sin competir con la figura.
     val colorCuadricula = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
     // La web trabaja en píxeles CSS; aquí su equivalente es el dp.
     val pxPorDp = LocalDensity.current.density
     var tamano by remember { mutableStateOf(IntSize.Zero) }
 
-    val trazado = remember(figura, config, escalaDeseada, tamano, pxPorDp) {
-        if (figura == null || config == null || figura.segmentos.isEmpty() || tamano.width == 0 || tamano.height == 0) {
+    val trazado = remember(capas, escalaDeseada, tamano, pxPorDp) {
+        val conSegmentos = capas.filter { it.segmentos.isNotEmpty() }
+        if (conSegmentos.isEmpty() || tamano.width == 0 || tamano.height == 0) {
             null
         } else {
             val ancho = tamano.width.toDouble()
             val alto = tamano.height.toDouble()
             val pxPorUnidad = PIXELES_POR_UNIDAD * pxPorDp
-            val limitesFigura = limites(figura.segmentos)
+            val limitesComunes = limites(conSegmentos.flatMap { it.segmentos })
             val factorDeseado = pxPorUnidad * escalaDeseada
-            val factor = factorParaEncajar(limitesFigura, MARGEN_CUADRICULA, ancho, alto, factorDeseado)
-            val segmentos = colocar(figura.segmentos, factor, ancho / 2, alto / 2)
-            val subtrazados = construirTrazado(segmentos, config.curvas, config.radioEsquina, config.color)
-            val contornos = construirContornos(subtrazados)
+            val factor = factorParaEncajar(limitesComunes, MARGEN_CUADRICULA, ancho, alto, factorDeseado)
+            val trazadas = conSegmentos.map { capa ->
+                val segmentos = colocar(capa.segmentos, factor, ancho / 2, alto / 2, limitesComunes)
+                val c = capa.config
+                val subtrazados = construirTrazado(segmentos, c.curvas, c.radioEsquina, c.color)
+                val contornos = construirContornos(subtrazados)
+                TrazadoCapa(c, construirRutas(subtrazados), contornos, contornos.fold(0f) { suma, k -> suma + k.longitud })
+            }
             Trazado(
-                limites = limitesFigura,
+                limites = limitesComunes,
                 factor = factor,
                 centroX = ancho / 2,
                 centroY = alto / 2,
-                rutas = construirRutas(subtrazados),
-                contornos = contornos,
-                longitudTotal = contornos.fold(0f) { suma, c -> suma + c.longitud },
+                capas = trazadas,
+                longitudMax = trazadas.maxOf { it.longitud },
                 // Redondeada hacia abajo, para no anunciar más de lo que cupo.
                 escalaEfectiva = if (factor < factorDeseado) floor(factor / pxPorUnidad * 100) / 100 else null,
             )
@@ -259,7 +306,7 @@ fun Lienzo(
             idArrancado = pintadoId
             // Velocidad constante del «lápiz»: los contornos están en px y
             // `factor` son px por unidad.
-            val unidades = t.longitudTotal / t.factor
+            val unidades = t.longitudMax / t.factor
             val duracion = (unidades / v.unidadesPorSegundo * 1000).toInt().coerceIn(v.minMs, v.maxMs)
             saltar.tryReceive() // un toque de un trazado anterior no cuenta
             animando = true
@@ -358,7 +405,7 @@ fun Lienzo(
                 scale(zoom, zoom, pivot = Offset.Zero)
             }) {
                 dibujarTrazado(
-                    t, config, progresoDe(idArrancado, pintadoId, animar, avance.value),
+                    t, red, progresoDe(idArrancado, pintadoId, animar, avance.value),
                     if (mostrarCuadricula) colorCuadricula else null, zoom, medidor, rutaParcial,
                 )
             }
@@ -402,7 +449,7 @@ private fun progresoDe(idArrancado: Int, pintadoId: Int, animar: Boolean, avance
  */
 private fun DrawScope.dibujarTrazado(
     t: Trazado,
-    config: Config?,
+    red: Red?,
     progreso: Float,
     /** null: cuadrícula oculta. */
     colorCuadricula: Color?,
@@ -420,7 +467,9 @@ private fun DrawScope.dibujarTrazado(
     fun ty(y: Double) = (t.centroY + (y - medioY) * t.factor).toFloat()
     if (colorCuadricula == null) {
         // Cuadrícula oculta por el usuario: solo la figura.
-    } else if (config?.red == Red.TRIANGULAR) {
+    } else if (red == null) {
+        // Capas de redes distintas: ninguna cuadrícula vale para las dos.
+    } else if (red == Red.TRIANGULAR) {
         // Red de triángulos recortada al rectángulo figura + margen.
         val l = t.limites
         clipRect(
@@ -445,7 +494,12 @@ private fun DrawScope.dibujarTrazado(
         }
     }
 
-    val cfg = config ?: return
+    for (capa in t.capas) dibujarCapa(capa, progreso, zoom, medidor, rutaParcial)
+}
+
+// Cada capa avanza en proporción a su longitud: todas terminan a la vez.
+private fun DrawScope.dibujarCapa(capa: TrazadoCapa, progreso: Float, zoom: Float, medidor: PathMeasure, rutaParcial: Path) {
+    val cfg = capa.config
     // El mismo estilo durante y después del trazado, para que al terminar
     // no cambien de golpe las puntas ni las esquinas.
     val estilo = Stroke(
@@ -455,13 +509,13 @@ private fun DrawScope.dibujarTrazado(
     )
 
     if (progreso >= 1f) {
-        for (r in t.rutas) drawPath(r.ruta, r.color, style = estilo)
+        for (r in capa.rutas) drawPath(r.ruta, r.color, style = estilo)
     } else {
         // Trazado progresivo: contornos completos hasta este instante y
         // un trozo del contorno en curso.
-        val meta = t.longitudTotal * progreso
+        val meta = capa.longitud * progreso
         var recorrido = 0f
-        for (c in t.contornos) {
+        for (c in capa.contornos) {
             if (recorrido + c.longitud <= meta) {
                 drawPath(c.ruta, c.color, style = estilo)
             } else {

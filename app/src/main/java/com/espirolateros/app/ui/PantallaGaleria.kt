@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Gif
 import androidx.compose.material.icons.outlined.GridView
@@ -99,6 +100,7 @@ fun PantallaGaleria(vm: EspiroViewModel) {
                             if (favorita) AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { vm.alternarFavorito(elemento) }
                             else AccionTarjeta("Añadir a favoritos", Icons.Filled.Star) { vm.alternarFavorito(elemento) },
                             *accionesImagen(exportadorPng, elemento),
+                            *accionesComparar(vm, elemento),
                             AccionTarjeta("Borrar", Icons.Outlined.Delete) { vm.borrarDeGaleria(elemento) },
                         ),
                     )
@@ -174,6 +176,7 @@ fun PantallaFavoritos(vm: EspiroViewModel) {
                         alCargar = { vm.cargarFavorito(fila) },
                         acciones = listOf(
                             *accionesImagen(exportadorPng, reconstruida),
+                            *accionesComparar(vm, reconstruida),
                             AccionTarjeta("Quitar de favoritos", Icons.Outlined.StarBorder) { porQuitar = fila },
                         ),
                     )
@@ -270,6 +273,12 @@ private fun accionesImagen(exportador: ExportadorPng, elemento: ElementoGaleria)
     AccionTarjeta("Guardar animación (GIF)", Icons.Outlined.VideoLibrary) {
         exportador.exportar(elemento.figura, elemento.config, DestinoPng.GALERIA, FormatoExportacion.GIF)
     },
+)
+
+// «Comparar como A / B»: manda la figura a la pestaña Comparar.
+private fun accionesComparar(vm: EspiroViewModel, elemento: ElementoGaleria): Array<AccionTarjeta> = arrayOf(
+    AccionTarjeta("Comparar como A", Icons.Outlined.Compare) { vm.compararComo(Lado.A, elemento) },
+    AccionTarjeta("Comparar como B", Icons.Outlined.Compare) { vm.compararComo(Lado.B, elemento) },
 )
 
 /** «1,1,2 · 45°», o «Complejo · 3 grupos» (el texto completo de un patrón complejo no cabe). */

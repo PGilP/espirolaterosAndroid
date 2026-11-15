@@ -68,7 +68,7 @@ private val RAIZ3_MEDIOS = sqrt(3.0) / 2
  */
 enum class Red(val angulosPermitidos: List<Double>) {
     /** Cuadrícula cuadrada: pasos en 8 direcciones (también en diagonal). */
-    CUADRADA(listOf(45.0, 90.0, 135.0)) {
+    CUADRADA(listOf(45.0, 90.0, 135.0,225.0,270.0,315.0)) {
         override fun paso(rumbo: Double): Punto = direccion(rumbo)
         override fun aCartesiano(a: Double, b: Double): Punto = Punto(a, b)
     },
@@ -246,9 +246,18 @@ fun factorParaEncajar(
     return min(factorDeseado, factorQueCabe)
 }
 
-/** Escala los segmentos y los coloca con su centro en ([centroX], [centroY]). */
-fun colocar(segmentos: List<Segmento>, factor: Double, centroX: Double, centroY: Double): List<Segmento> {
-    val l = limites(segmentos)
+/**
+ * Escala los segmentos y los coloca con el centro de [l] en ([centroX],
+ * [centroY]). Por defecto [l] es el rectángulo de los propios segmentos; para
+ * colocar varias figuras en el mismo marco (pestaña Comparar) se pasa el común.
+ */
+fun colocar(
+    segmentos: List<Segmento>,
+    factor: Double,
+    centroX: Double,
+    centroY: Double,
+    l: Limites = limites(segmentos),
+): List<Segmento> {
     val medioX = (l.minX + l.maxX) / 2
     val medioY = (l.minY + l.maxY) / 2
     return segmentos.map { s ->

@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Compare
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Palette
@@ -142,6 +144,7 @@ fun AppEspirolateros(vm: EspiroViewModel) {
                         when (vista) {
                             Vista.EDITOR -> PantallaEditor(vm)
                             Vista.DIBUJO -> PantallaDibujo(vm)
+                            Vista.COMPARAR -> PantallaComparar(vm)
                             Vista.GALERIA -> PantallaGaleria(vm)
                             Vista.FAVORITOS -> PantallaFavoritos(vm)
                         }
@@ -210,6 +213,7 @@ private fun Pestanas(vm: EspiroViewModel) {
     ShortNavigationBar {
         Pestana(Vista.EDITOR, "Editor", Icons.Filled.Edit, Icons.Outlined.Edit)
         Pestana(Vista.DIBUJO, "Dibujo", Icons.Filled.Palette, Icons.Outlined.Palette)
+        Pestana(Vista.COMPARAR, "Comparar", Icons.Filled.Compare, Icons.Outlined.Compare)
         Pestana(Vista.GALERIA, "Galería", Icons.Filled.GridView, Icons.Outlined.GridView)
         Pestana(Vista.FAVORITOS, "Favoritos", Icons.Filled.Star, Icons.Outlined.StarBorder)
     }

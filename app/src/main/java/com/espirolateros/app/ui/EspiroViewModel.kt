@@ -34,6 +34,7 @@ import com.espirolateros.app.geometria.parsearLista
 import com.espirolateros.app.geometria.parsearLongitudes
 import com.espirolateros.app.geometria.parsearNumero
 import com.espirolateros.app.geometria.serializarGrupos
+import com.espirolateros.app.geometria.validarConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,7 +45,7 @@ import kotlin.random.Random
 // === APLICACIÓN === (port de js/main.js: estado y acciones, sin interfaz)
 
 /** Pestañas, en el orden de la barra (las transiciones usan el ordinal para el sentido). */
-enum class Vista { EDITOR, DIBUJO, GALERIA, FAVORITOS }
+enum class Vista { EDITOR, DIBUJO, COMPARAR, GALERIA, FAVORITOS }
 
 enum class TipoMensaje { EXITO, AVISO, ERROR }
 
@@ -214,6 +215,13 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
 
     private var contadorGrupos = 0L
 
+    /** Pestaña Comparar: las figuras A y B (solo durante la sesión). */
+    val comparacion = Comparacion(
+        colorPorDefecto = { colorPorDefecto() },
+        animarAlPintar = { velocidad != VelocidadTrazado.NINGUNA },
+        avisar = { texto, tipo -> mostrarMensaje(texto, tipo) },
+    )
+
     init {
         viewModelScope.launch {
             repositorio.emailSesion.collect { email ->
@@ -268,6 +276,7 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
             config = config?.copy(color = color)
             repintarSinAnimar()
         }
+        comparacion.adaptarColores(::adaptarAlTema)
     }
 
     fun fijarVelocidad(nueva: VelocidadTrazado) {
@@ -472,23 +481,10 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
         if (bloqueado) return
         val nueva = leerConfiguracion()
 
-        if (nueva.complejo) {
-            if (nueva.grupos.isEmpty()) {
-                val ejemplo = numeroTexto(nueva.red.angulosPermitidos.first())
-                mostrarMensaje("Añade al menos un grupo con longitudes válidas (p. ej. 1,2 a $ejemplo°).", TipoMensaje.ERROR)
-                return
-            }
-        } else {
-            if (nueva.patron.isEmpty() || nueva.angulosEntrada.isEmpty()) {
-                mostrarMensaje("Escribe un patrón (p. ej. 1,1,2) y al menos un ángulo.", TipoMensaje.ERROR)
-                return
-            }
-            val invalidos = angulosInvalidos(nueva.angulosEntrada, nueva.red)
-            if (invalidos.isNotEmpty()) {
-                val lista = invalidos.joinToString(", ") { numeroTexto(it) }
-                mostrarMensaje("Los ángulos deben ser ${textoAngulos(nueva.red)} (no válido: $lista).", TipoMensaje.ERROR)
-                return
-            }
+        val error = validarConfig(nueva)
+        if (error != null) {
+            mostrarMensaje(error, TipoMensaje.ERROR)
+            return
         }
 
         guardarEnHistorial()
@@ -657,6 +653,21 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
     fun cargarFavorito(fila: FilaFavorito) {
         val elemento = reconstruirDesdeFila(fila)
         cargarEnEditor(Instantanea(elemento.config, elemento.figura, elemento.entrada), claveFavorito(fila))
+    }
+
+    /** Manda una figura de la galería o de favoritos al lado [lado] de Comparar y abre la pestaña. */
+    fun compararComo(lado: Lado, elemento: ElementoGaleria) {
+        comparacion.cargar(lado, adaptarAlTema(elemento.config), elemento.figura)
+        cambiarVista(Vista.COMPARAR)
+    }
+
+    /** Manda la figura del editor al lado [lado] de Comparar y abre la pestaña. */
+    fun compararFiguraActual(lado: Lado) {
+        val c = config ?: return
+        val f = figura ?: return
+        if (!hayFigura()) return
+        comparacion.cargar(lado, c, f)
+        cambiarVista(Vista.COMPARAR)
     }
 
     /** SVG de la figura actual, o null (con aviso) si no hay nada que exportar. */
@@ -895,10 +906,4 @@ class EspiroViewModel(app: Application) : AndroidViewModel(app) {
             mostrarMensaje("Sesión cerrada.", TipoMensaje.EXITO)
         }
     }
-}
-
-/** «45, 90 o 135» / «60 o 120». */
-fun textoAngulos(red: Red): String {
-    val textos = red.angulosPermitidos.map { numeroTexto(it) }
-    return if (textos.size == 1) textos[0] else textos.dropLast(1).joinToString(", ") + " o " + textos.last()
 }

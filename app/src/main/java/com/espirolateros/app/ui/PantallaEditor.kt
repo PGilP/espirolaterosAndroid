@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Brush
@@ -85,6 +86,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.espirolateros.app.geometria.textoAngulos
 import com.espirolateros.app.geometria.numeroTexto
 import kotlin.math.roundToInt
 
@@ -183,7 +185,13 @@ fun PantallaEditor(vm: EspiroViewModel) {
                         contenedor = MaterialTheme.colorScheme.surfaceContainerHigh, elevacion = 3.dp, tamano = 44.dp,
                     )
                     BotonCuenta(vm, flotante = true)
-                    MenuMas(vm, flotante = true)
+                    MenuMas(
+                        vm, flotante = true,
+                        opciones = if (!vm.hayFigura()) emptyList() else listOf(
+                            OpcionMenu("Comparar como A", Icons.Outlined.Compare) { vm.compararFiguraActual(Lado.A) },
+                            OpcionMenu("Comparar como B", Icons.Outlined.Compare) { vm.compararFiguraActual(Lado.B) },
+                        ),
+                    )
                 }
             }
 
@@ -481,7 +489,7 @@ private fun Seccion(titulo: String, contenido: @Composable () -> Unit) {
 
 /** Botones segmentados de una sola elección. */
 @Composable
-private fun <T> Selector(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: (T) -> Unit) {
+internal fun <T> Selector(opciones: List<T>, elegida: T, texto: (T) -> String, alElegir: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         opciones.forEachIndexed { i, opcion ->
             SegmentedButton(

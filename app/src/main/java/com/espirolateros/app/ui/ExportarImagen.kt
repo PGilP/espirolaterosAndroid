@@ -50,8 +50,10 @@ import android.graphics.PathMeasure
 import com.espirolateros.app.geometria.CENTESIMAS_FINAL
 import com.espirolateros.app.geometria.CENTESIMAS_POR_FOTOGRAMA
 import com.espirolateros.app.geometria.CodificadorGif
+import com.espirolateros.app.geometria.Alineacion
 import com.espirolateros.app.geometria.Config
 import com.espirolateros.app.geometria.Figura
+import com.espirolateros.app.geometria.Segmento
 import com.espirolateros.app.geometria.FondoPng
 import com.espirolateros.app.geometria.LADO_MAYOR_GIF
 import com.espirolateros.app.geometria.MARGEN_GIF
@@ -170,22 +172,32 @@ fun renderizarGif(figura: Figura, config: Config, fondo: FondoPng, velocidad: Ve
 fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng, relleno: Bitmap? = null): Bitmap {
     val lienzo = lienzoPng(limites(figura.segmentos))
     val segmentos = colocar(figura.segmentos, lienzo.factor, lienzo.ancho / 2.0, lienzo.alto / 2.0)
-    val subtrazados = ajustarColoresAlFondo(
-        construirTrazado(segmentos, config.curvas, config.radioEsquina, config.color),
-        fondo,
-    )
 
     val bitmap = createBitmap(lienzo.ancho, lienzo.alto)
     val canvas = Canvas(bitmap)
+    pintarFondo(canvas, fondo)
+    if (relleno != null) {
+        canvas.drawBitmap(relleno, null, Rect(0, 0, lienzo.ancho, lienzo.alto), Paint(Paint.FILTER_BITMAP_FLAG))
+    }
+    pintarSegmentos(canvas, segmentos, config, fondo)
+    return bitmap
+}
+
+private fun pintarFondo(canvas: Canvas, fondo: FondoPng) {
     when (fondo) {
         FondoPng.BLANCO -> canvas.drawColor(android.graphics.Color.WHITE)
         FondoPng.NEGRO -> canvas.drawColor(android.graphics.Color.BLACK)
         FondoPng.TRANSPARENTE -> Unit
     }
-    if (relleno != null) {
-        canvas.drawBitmap(relleno, null, Rect(0, 0, lienzo.ancho, lienzo.alto), Paint(Paint.FILTER_BITMAP_FLAG))
-    }
-    // Mismas puntas y uniones que en el lienzo.
+}
+
+// Segmentos ya colocados en píxeles, con el estilo de [config] y los colores
+// ajustados al fondo. Mismas puntas y uniones que en el lienzo.
+private fun pintarSegmentos(canvas: Canvas, segmentos: List<Segmento>, config: Config, fondo: FondoPng) {
+    val subtrazados = ajustarColoresAlFondo(
+        construirTrazado(segmentos, config.curvas, config.radioEsquina, config.color),
+        fondo,
+    )
     val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = config.grosor * TRAZO_PNG_POR_GROSOR
@@ -196,7 +208,72 @@ fun renderizarPng(figura: Figura, config: Config, fondo: FondoPng, relleno: Bitm
         pincel.color = r.color.toArgb()
         canvas.drawPath(r.ruta.asAndroidPath(), pincel)
     }
-    return bitmap
+}
+
+/** Lado mayor de cada figura en el PNG de una comparación apilada (la imagen mide el doble de alto). */
+private const val LADO_MAYOR_APILADA = 1536
+
+// Franja para la etiqueta «A» / «B» encima de la figura: dentro del margen
+// se montaba sobre el trazo cuando la figura llega a la esquina.
+private const val BANDA_ETIQUETA = 120
+
+/**
+ * Las dos figuras de la pestaña Comparar en un PNG, sin cuadrícula y con una
+ * etiqueta «A» / «B». Apiladas: cada una encajada en su mitad, una encima de
+ * otra. Superpuestas: en el mismo marco y a la misma escala, con los colores
+ * fijos de A y B. Se puede llamar fuera del hilo principal.
+ */
+fun renderizarComparacionPng(
+    a: FiguraComparada,
+    b: FiguraComparada,
+    modo: ModoComparacion,
+    alineacion: Alineacion,
+    fondo: FondoPng,
+): Bitmap = when (modo) {
+    ModoComparacion.APILADAS -> {
+        val lienzoA = lienzoPng(limites(a.figura.segmentos), LADO_MAYOR_APILADA)
+        val lienzoB = lienzoPng(limites(b.figura.segmentos), LADO_MAYOR_APILADA)
+        val ancho = max(lienzoA.ancho, lienzoB.ancho)
+        // Cada figura con su franja de etiqueta encima.
+        val inicioB = BANDA_ETIQUETA + lienzoA.alto
+        val bitmap = createBitmap(ancho, inicioB + BANDA_ETIQUETA + lienzoB.alto)
+        val canvas = Canvas(bitmap)
+        pintarFondo(canvas, fondo)
+        val segA = colocar(a.figura.segmentos, lienzoA.factor, ancho / 2.0, BANDA_ETIQUETA + lienzoA.alto / 2.0)
+        val segB = colocar(b.figura.segmentos, lienzoB.factor, ancho / 2.0, inicioB + BANDA_ETIQUETA + lienzoB.alto / 2.0)
+        pintarSegmentos(canvas, segA, a.config, fondo)
+        pintarSegmentos(canvas, segB, b.config, fondo)
+        pintarEtiqueta(canvas, "A", 0f, null, fondo)
+        pintarEtiqueta(canvas, "B", inicioB.toFloat(), null, fondo)
+        bitmap
+    }
+    ModoComparacion.SUPERPUESTAS -> {
+        val capas = capasSuperpuestas(a, b, alineacion)
+        val comunes = limites(capas.flatMap { it.segmentos })
+        val lienzo = lienzoPng(comunes)
+        val bitmap = createBitmap(lienzo.ancho, BANDA_ETIQUETA + lienzo.alto)
+        val canvas = Canvas(bitmap)
+        pintarFondo(canvas, fondo)
+        for (capa in capas) {
+            val segmentos = colocar(capa.segmentos, lienzo.factor, lienzo.ancho / 2.0, BANDA_ETIQUETA + lienzo.alto / 2.0, comunes)
+            pintarSegmentos(canvas, segmentos, capa.config, fondo)
+        }
+        pintarEtiqueta(canvas, "A", 0f, colorDeHex(COLOR_A), fondo)
+        pintarEtiqueta(canvas, "B", 0f, colorDeHex(COLOR_B), fondo, segunda = true)
+        bitmap
+    }
+}
+
+// Letra en la esquina superior izquierda (a [y] px del borde superior). Sin
+// color propio va en gris, que se lee sobre blanco, negro y transparente.
+private fun pintarEtiqueta(canvas: Canvas, texto: String, y: Float, color: Color?, fondo: FondoPng, segunda: Boolean = false) {
+    val pincel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 56f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        this.color = color?.toArgb() ?: if (fondo == FondoPng.NEGRO) 0xFFBDBDBD.toInt() else 0xFF757575.toInt()
+    }
+    val x = 40f + if (segunda) 64f else 0f
+    canvas.drawText(texto, x, y + 40f + pincel.textSize * 0.8f, pincel)
 }
 
 // Se reescribe siempre el mismo archivo de la caché (uno por formato): solo
@@ -262,24 +339,37 @@ private fun guardarEnGaleria(contexto: Context, formato: FormatoExportacion, esc
     }
 }
 
+/**
+ * Qué exportar: [destino], [formato] y cómo pintarlo con el fondo elegido.
+ * [pintarGif] solo hace falta si el formato es GIF.
+ */
 internal class PeticionPng(
-    val figura: Figura,
-    val config: Config,
     val destino: DestinoPng,
     val formato: FormatoExportacion,
-    /** Capa de color de un dibujo (pestaña Dibujo); null para una figura normal. */
-    val relleno: Bitmap? = null,
+    val pintarPng: (FondoPng) -> Bitmap,
+    val pintarGif: ((FondoPng, VelocidadTrazado) -> ByteArray)? = null,
 )
 
 /** Lo que devuelve [rememberExportadorPng]: pide el fondo y exporta. */
 class ExportadorPng internal constructor(private val pedir: (PeticionPng) -> Unit) {
+    /** [relleno]: capa de color de un dibujo (pestaña Dibujo); null para una figura normal. */
     fun exportar(
         figura: Figura,
         config: Config,
         destino: DestinoPng,
         formato: FormatoExportacion = FormatoExportacion.PNG,
         relleno: Bitmap? = null,
-    ) = pedir(PeticionPng(figura, config, destino, formato, relleno))
+    ) = pedir(
+        PeticionPng(
+            destino, formato,
+            pintarPng = { fondo -> renderizarPng(figura, config, fondo, relleno) },
+            pintarGif = { fondo, velocidad -> renderizarGif(figura, config, fondo, velocidad) },
+        )
+    )
+
+    /** Un PNG pintado por [pintar] (p. ej. la comparación de dos figuras). */
+    fun exportarPng(destino: DestinoPng, pintar: (FondoPng) -> Bitmap) =
+        pedir(PeticionPng(destino, FormatoExportacion.PNG, pintar))
 }
 
 /**
@@ -304,11 +394,11 @@ fun rememberExportadorPng(vm: EspiroViewModel): ExportadorPng {
                 // Lo que se escribe en el archivo, sea PNG o GIF.
                 val escribir: (OutputStream) -> Unit = withContext(Dispatchers.Default) {
                     if (gif) {
-                        val bytes = renderizarGif(p.figura, p.config, fondo, velocidad)
+                        val bytes = p.pintarGif!!(fondo, velocidad)
                         val escritor: (OutputStream) -> Unit = { it.write(bytes) }
                         escritor
                     } else {
-                        val bitmap = renderizarPng(p.figura, p.config, fondo, p.relleno)
+                        val bitmap = p.pintarPng(fondo)
                         val escritor: (OutputStream) -> Unit = { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
                         escritor
                     }
