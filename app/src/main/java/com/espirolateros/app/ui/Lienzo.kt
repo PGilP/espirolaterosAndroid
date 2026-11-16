@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.geometry.Offset
@@ -210,13 +211,14 @@ fun Lienzo(
     alTerminar: () -> Unit,
     alCambiarEscalaEfectiva: (Double?) -> Unit,
     modifier: Modifier = Modifier,
+    reinicioZoom: Any? = null,
 ) {
     val capas = remember(figura, config) {
         if (figura == null || config == null) emptyList() else listOf(CapaLienzo(figura.segmentos, config))
     }
     LienzoCapas(
         capas, config?.red, escalaDeseada, pintadoId, animar, velocidad, mostrarCuadricula,
-        alTerminar, alCambiarEscalaEfectiva, modifier,
+        alTerminar, alCambiarEscalaEfectiva, modifier, reinicioZoom,
     )
 }
 
@@ -224,6 +226,8 @@ fun Lienzo(
  * Como [Lienzo], pero con varias figuras en el mismo marco (pestaña Comparar,
  * superpuestas): comparten escala y se trazan a la vez. [red]: la de la
  * cuadrícula de fondo; null si las capas no comparten red (sin cuadrícula).
+ * El zoom vuelve a ×1 con cada [pintadoId] y cada cambio de [reinicioZoom]
+ * (en Comparar, cambiar una figura deja enteras las dos vistas).
  */
 @Composable
 fun LienzoCapas(
@@ -237,6 +241,7 @@ fun LienzoCapas(
     alTerminar: () -> Unit,
     alCambiarEscalaEfectiva: (Double?) -> Unit,
     modifier: Modifier = Modifier,
+    reinicioZoom: Any? = null,
 ) {
     // Casi transparente: guía la vista sin competir con la figura.
     val colorCuadricula = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
@@ -347,7 +352,7 @@ fun LienzoCapas(
     val alcance = rememberCoroutineScope()
 
     // Cada figura nueva se ve entera.
-    LaunchedEffect(pintadoId) {
+    LaunchedEffect(pintadoId, reinicioZoom) {
         zoom = 1f
         desplazamiento = Offset.Zero
     }
@@ -398,7 +403,9 @@ fun LienzoCapas(
         }
 
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize().onSizeChanged { tamano = it }.then(gestos)) {
+        // Recortado a su hueco: ampliado no debe pintar fuera (en Comparar,
+        // apiladas, invadía el lienzo del otro lado).
+        Canvas(Modifier.fillMaxSize().clipToBounds().onSizeChanged { tamano = it }.then(gestos)) {
             val t = trazado ?: return@Canvas
             withTransform({
                 translate(desplazamiento.x, desplazamiento.y)

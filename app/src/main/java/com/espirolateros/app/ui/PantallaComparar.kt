@@ -185,6 +185,7 @@ private fun PanelLado(vm: EspiroViewModel, l: LadoComparacion, modifier: Modifie
             alTerminar = { comp.finPintado(l.lado) },
             alCambiarEscalaEfectiva = {},
             modifier = Modifier.fillMaxSize(),
+            reinicioZoom = comp.reinicioZoom,
         )
         if (f == null) TextoVacio(Modifier.align(Alignment.Center))
         EtiquetaLado(l, conColor = false, modifier = Modifier.align(Alignment.TopStart).padding(8.dp))

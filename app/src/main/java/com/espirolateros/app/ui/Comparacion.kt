@@ -101,6 +101,11 @@ class Comparacion(
     var animarSuperpuesto by mutableStateOf(false)
         private set
 
+    // Cambia con cada figura nueva de cualquier lado: los dos lienzos de
+    // apiladas vuelven a ×1 para comparar las figuras enteras.
+    var reinicioZoom by mutableIntStateOf(0)
+        private set
+
     val ambas: Boolean get() = a.actual != null && b.actual != null
 
     fun fijarModo(m: ModoComparacion) {
@@ -134,6 +139,7 @@ class Comparacion(
         l.actual = f
         l.animar = animar && modo == ModoComparacion.APILADAS
         l.pintadoId++
+        reinicioZoom++
         repintarSuperpuesto(animar && modo == ModoComparacion.SUPERPUESTAS)
     }
 
